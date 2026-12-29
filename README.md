@@ -70,12 +70,14 @@ The first applicable verdict wins. The summary retains individual states. Withou
 
 ## GitHub Action
 
+The [job summary](docs/sample.md) pairs each check with its verdict. The second column lists the observed value, limit and signed margin above the supporting counts. This layout is also used for copied Markdown. For automation, read the action outputs or use `--format json`.
+
 Place both reports and a **trusted** limits file in the runner workspace first. This two-report example needs only the `minPerformance` and `minLineCoverage` keys alongside `"format": "buildslip-limits/1"`. Use reviewed limits from the base revision when enforcing a rule on contributions.
 
 ```yaml
 - name: Summarize build checks
   id: summary
-  uses: DamienHarry/buildslip@8473a8c310e6a9e6dfe87a949e7dad53a21ab56d
+  uses: DamienHarry/buildslip@5b32d3153884e62ed8f3decb94668c4cac6a6213
   with:
     reports: |
       reports/lighthouse.json
@@ -91,7 +93,7 @@ For a patch-only job, provide the two files and a trusted limit such as [this po
 
 ```yaml
 - name: Check added lines
-  uses: DamienHarry/buildslip@8473a8c310e6a9e6dfe87a949e7dad53a21ab56d
+  uses: DamienHarry/buildslip@5b32d3153884e62ed8f3decb94668c4cac6a6213
   with:
     patch: reports/change.diff
     line_report: reports/lcov.info

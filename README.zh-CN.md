@@ -91,12 +91,14 @@ node buildslip.cjs examples/tests.json examples/timing.json examples/pixels.json
 
 ## GitHub Action
 
+[任务摘要](docs/sample.zh-CN.md)第一列显示检查项和结论，第二列依次显示实测值、阈值、余量和计算依据。复制的 Markdown 使用相同排版。自动化流程建议读取 Action 输出或 `--format json`。
+
 把报告和**可信的规则文件**提前放进运行器工作区。下例只用两份报告，除了 `"format": "buildslip-limits/1"`，规则文件只需配置 `minPerformance` 和 `minLineCoverage`。对外部贡献执行正式检查时，请使用经过审核的基准分支规则。
 
 ```yaml
 - name: 汇总构建检查
   id: summary
-  uses: DamienHarry/buildslip@8473a8c310e6a9e6dfe87a949e7dad53a21ab56d
+  uses: DamienHarry/buildslip@5b32d3153884e62ed8f3decb94668c4cac6a6213
   with:
     reports: |
       reports/lighthouse.json
@@ -112,7 +114,7 @@ node buildslip.cjs examples/tests.json examples/timing.json examples/pixels.json
 
 ```yaml
 - name: Check added lines
-  uses: DamienHarry/buildslip@8473a8c310e6a9e6dfe87a949e7dad53a21ab56d
+  uses: DamienHarry/buildslip@5b32d3153884e62ed8f3decb94668c4cac6a6213
   with:
     patch: reports/change.diff
     line_report: reports/lcov.info
