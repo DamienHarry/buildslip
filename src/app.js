@@ -53,6 +53,7 @@ const helpFormats={
   coverage:["Istanbul / nyc coverage-summary.json","Istanbul / nyc 的 coverage-summary.json"]
 };
 const formulas={
+  junit:["Previously reported passes that changed or disappeared. Check your reporter and filters before raising the limit.","统计原本通过、现在变化或消失的检查。请在调高阈值前核对报告器和筛选条件。"],
   tests:["Clean tests that changed or went missing. A project change or unexpected result needs review.",
     "计入不再稳定通过或消失的检查。项目集合变化或意外结果需单独核对。"],
   timing:["Current request span minus baseline span. Added HTTP errors and incomplete captures need review.",
@@ -106,7 +107,8 @@ function measurement(kind){
   const more=el("button","more");
   const glyph=el("i","glyph");glyph.append(icon(kind));
   const label=el("span","caption");
-  label.append(el("b",null,t(kind)),el("small",null,field.source));
+  const name=r.metric({kind,facts:reports[kind]?.facts});
+  label.append(el("b",null,name),el("small",null,field.source));
   more.append(glyph,label,el("i","chevron"));
   const tip=el("div","tip");tip.id="tip-"+kind;tip.hidden=true;
   more.setAttribute("aria-expanded","false");more.setAttribute("aria-controls",tip.id);
@@ -117,7 +119,7 @@ function measurement(kind){
   const input=el("input");
   input.type="text";input.inputMode=field.min?"decimal":"numeric";input.autocomplete="off";
   input.maxLength=15;input.placeholder="—";input.id="input-"+kind;
-  input.setAttribute("aria-label",t(kind)+" · "+t(field.min?"minimum":"maximum")+
+  input.setAttribute("aria-label",name+" · "+t(field.min?"minimum":"maximum")+
     (kind==="timing"?" ms":kind==="coverage"?" %":""));
   input.value=editing[kind]??String(limits[kind]??"");
   input.readOnly=!reports[kind];input.disabled=loading;
@@ -162,7 +164,7 @@ function updateCard(row,invalid){
   panel.querySelector(".number").textContent=r.observed(row);
   panel.querySelector(".result").textContent=t(state==="invalid"?"unrated":state);
   const tip=$("tip-"+row.kind);
-  tip.replaceChildren(el("b",null,r.explanation(row)),el("p",null,formulas[row.kind][+zh]));
+  tip.replaceChildren(el("b",null,r.explanation(row)),el("p",null,formulas[row.facts.junitBefore?"junit":row.kind][+zh]));
   if(row.reasons.length&&tip.hidden&&!tip.dataset.seen){
     tip.dataset.seen="1";tip.hidden=false;
     panel.querySelector(".more").setAttribute("aria-expanded","true");
@@ -204,7 +206,7 @@ function refresh(){
     const mark=el("i",state);bar.append(mark);
     const item=el("div","spread item "+state);
     const stat=bad||row.state==="review"||row.margin===null?"—":r.delta(row);
-    item.append(el("span",null,t(row.kind)),el("strong",null,stat));
+    item.append(el("span",null,r.metric(row)),el("strong",null,stat));
     list.append(item);
     updateCard(row,bad);
   }

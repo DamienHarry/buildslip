@@ -94,7 +94,20 @@ const SlipInput=(()=>{
     if(uncertain)reasons.push("testInput");
     if(v.projectsChanged)reasons.push("scope");
     if(b.unexpected)reasons.push("unexpected");
-    return {kind:"tests",value:v.lost,facts:{retained:v.retained,gained:v.gained,unexpected:b.unexpected},reasons};
+    const facts={retained:v.retained,gained:v.gained,unexpected:b.unexpected};
+    if(has(v,"possibleMoves")){
+      need(integer(v.possibleMoves,Math.min(v.added,v.removed))&&v.possibleMoves>0);
+      facts.possibleMoves=v.possibleMoves;
+    }
+    if(has(v,"source")||has(v,"files")){
+      need(v.source==="junit"&&integers(v.files,"before current",512)&&v.files.before&&v.files.current);
+      for(const side of [a,b])
+        need(!side.known&&!side.sharded&&side.projects===Number(side.total>0));
+      need(v.projectsChanged===(a.projects!==b.projects));
+      facts.junitBefore=v.files.before;
+      facts.junitCurrent=v.files.current;
+    }
+    return {kind:"tests",value:v.lost,facts,reasons};
   }
   function timing(v){
     const a=v.baseline,b=v.current,d=v.delta;

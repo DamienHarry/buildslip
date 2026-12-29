@@ -62,6 +62,13 @@ function mask(){
 }
 const enc=new TextEncoder();
 const processReport=v=>input.project(input.parse(enc.encode(JSON.stringify(v))));
+const xml=suite.compare(...["baseline","current"].map(side=>suite.parse(read("suite-delta",side+".xml")))).summary;
+assert.deepEqual(xml,expected("tests-junit"));
+const xmlReview=core.assess(input.group([processReport(xml)]),{tests:0});
+assert.equal(xmlReview.verdict,"over");
+assert.match(render.make().markdown(xmlReview),/Lost JUnit passes/);
+assert.doesNotMatch(render.make(true).html(xmlReview),/Basket|expired coupon|Dispatch/);
+console.log("JUnit XML · 3 lost, 1 possible move and no case names in the review.");
 for(let turn=0;turn<300;turn++){
   const row=table.summary(table.compare(sheet(),sheet(),table.recipe(["id"])));
   const timing=har.compare(trace(),trace());

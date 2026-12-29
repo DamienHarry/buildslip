@@ -2,6 +2,7 @@
 const SlipReport=(function(core){
   const labels={
     tests:["Lost clean tests","丢失的稳定测试"],
+    junit:["Lost JUnit passes","丢失的 JUnit 通过项"],
     timing:["Span change","总跨度变化"],
     pixels:["Changed pixels","可见像素变化"],
     rows:["Changed rows","变化行数"],
@@ -44,6 +45,7 @@ const SlipReport=(function(core){
       (row.kind==="coverage"?(zh?" 个百分点":" pp"):row.kind==="timing"?" ms":"");
     const title=data=>t(data.verdict+"Title");
     const breakdown=data=>statuses.filter(st=>data.counts[st]).map(st=>t(st)+" "+fmt(data.counts[st])).join(" · ");
+    const metric=row=>t(row.kind==="tests"&&row.facts?.junitBefore?"junit":row.kind);
     function facts(row){
       if(row.state==="missing")return zh?"规则要求此报告。":"The limits file requires this report.";
       const f=row.facts;
@@ -62,10 +64,19 @@ const SlipReport=(function(core){
       }
     }
     function explanation(row){
-      return [facts(row),...row.reasons.map(t)].join(" ");
+      const notes=[facts(row),...row.reasons.map(t)];
+      const f=row.facts;
+      if(f.junitBefore||f.possibleMoves)notes[0]+=zh?"。":".";
+      if(f.junitBefore){
+        notes.push((zh?"JUnit XML 文件数 ":"JUnit XML files ")+fmt(f.junitBefore)+" → "+fmt(f.junitCurrent)+
+          (zh?"，报告可能省略重试。":". Retries may be omitted."));
+      }
+      if(f.possibleMoves)notes.push(zh?"同名移动候选 "+fmt(f.possibleMoves)+" 对，仍按原标识计数。":
+        "Possible moves · "+fmt(f.possibleMoves)+". Strict counts still apply.");
+      return notes.join(zh&&(f.junitBefore||f.possibleMoves)?"":" ");
     }
     const headers=["metric","reading","limit","margin","status","detail"].map(t);
-    const cells=row=>[t(row.kind),observed(row),rule(row),delta(row),t(row.state),explanation(row)];
+    const cells=row=>[metric(row),observed(row),rule(row),delta(row),t(row.state),explanation(row)];
     function markdown(data){
       const table=row=>"| "+row.join(" | ")+" |";
       return ["## BuildSlip · "+title(data),"","**"+breakdown(data)+"**","",
@@ -97,7 +108,7 @@ const SlipReport=(function(core){
         headers.map(v=>element("th",v)).join(""),"</tr></thead><tbody>",rows.join("\n"),"</tbody></table><footer>",
         element("p",t("caveat")),element("p",t("calendar")),"</footer></main></body></html>",""].join("\n");
     }
-    return Object.freeze({t,fmt,signed,measure,observed,rule,delta,title,breakdown,facts,explanation,markdown,html});
+    return Object.freeze({t,fmt,signed,measure,observed,rule,delta,title,breakdown,metric,facts,explanation,markdown,html});
   }
   return Object.freeze({make,statuses:Object.freeze(statuses)});
 })(typeof module!=="undefined"&&module.exports?require("./core.js"):BuildSlip);

@@ -21,7 +21,7 @@
 
 - [Lighthouse](https://github.com/GoogleChrome/lighthouse) 性能得分乘以 100 后与 `minPerformance` 比较。[示例为 93 分](./examples/lighthouse.json)。
 - [Istanbul / nyc](https://github.com/istanbuljs/nyc) 的 `coverage-summary.json` 记录已覆盖行数与总行数。用 `minLineCoverage` 检查覆盖百分比。[示例覆盖 300 行中的 280 行](./examples/coverage.json)。
-- [SuiteDelta](https://github.com/DamienHarry/suite-delta) 统计原本稳定通过、现在发生变化或消失的测试。[示例有 4 项](./examples/tests.json)，上限为 `maxLostTests`。
+- [SuiteDelta](https://github.com/DamienHarry/suite-delta) 统计原本稳定通过、现在发生变化或消失的测试。[示例有 4 项](./examples/tests.json)，上限为 `maxLostTests`。使用 JUnit 时先通过 SuiteDelta 导出计数，再用[这份 JUnit 汇总](./examples/tests-junit.json)替换 `tests.json` 试用。3 项通过记录缺失或变化，其中一项可能移动了位置。XML 报告可能省略重试。
 - [HAR Silhouette](https://github.com/DamienHarry/har-silhouette) 对比两次请求总跨度。[示例增加 430 毫秒](./examples/timing.json)，增加上限为 `maxSpanIncreaseMs`。
 - [MaskPair](https://github.com/DamienHarry/maskpair) 只统计未遮挡区域内的变化。[示例有 540 个像素变化](./examples/pixels.json)，上限为 `maxChangedPixels`。
 - [RowTrail](https://github.com/DamienHarry/rowtrail) 合计修改、新增及删除的行数。[示例共 7 行](./examples/rows.json)，上限为 `maxChangedRows`。

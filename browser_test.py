@@ -203,6 +203,21 @@ def main():
         assert summary()["counts"]["review"]==1
         fit(320)
         private()
+        junit=json.loads((ROOT/"examples/tests-junit.json").read_bytes())
+        junit["files"]["filename"]=MARKER+"private.xml"
+        get("#reports").set_input_files([sample(junit,7),*batch[1:]])
+        expect(get("#check-tests .caption b")).to_have_text("Lost JUnit passes")
+        expect(get("#check-tests")).to_have_attribute("data-state","over")
+        expect(get("#input-tests")).to_have_attribute("aria-label","Lost JUnit passes · Maximum")
+        click("#check-tests .more")
+        expect(get("#tip-tests")).to_contain_text("Retries may be omitted")
+        expect(get("#tip-tests")).to_contain_text("Possible moves")
+        assert summary()["rows"][0]["facts"]["possibleMoves"]==1
+        click("#lang")
+        expect(get("#check-tests .caption b")).to_contain_text("JUnit")
+        fit(320)
+        private()
+        click("#lang")
         page.goto(ORIGIN+"offline")
         expect(get("#sample")).to_be_visible()
         assert summary()==expected

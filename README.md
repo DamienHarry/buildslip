@@ -21,7 +21,7 @@ A positive margin means room to spare. A negative one is the distance to the lim
 
 - BuildSlip multiplies the [Lighthouse](https://github.com/GoogleChrome/lighthouse) performance score by 100. Compare the [93-point example](./examples/lighthouse.json) against `minPerformance`.
 - [Istanbul / nyc](https://github.com/istanbuljs/nyc) supplies covered and total lines in `coverage-summary.json`. Compare [280 of 300 lines](./examples/coverage.json) against `minLineCoverage` as a percentage.
-- [SuiteDelta](https://github.com/DamienHarry/suite-delta) counts previously clean tests that changed or disappeared. Set `maxLostTests` and try the [four lost checks](./examples/tests.json).
+- [SuiteDelta](https://github.com/DamienHarry/suite-delta) counts previously clean tests that changed or disappeared. Set `maxLostTests` and try the [four lost checks](./examples/tests.json). For JUnit, export counts from SuiteDelta first. Use [this JUnit summary](./examples/tests-junit.json) in place of `tests.json`. It flags three missing or changed passes, including a potential move. Reports may omit retries.
 - [HAR Silhouette](https://github.com/DamienHarry/har-silhouette) measures the change in request span. Set `maxSpanIncreaseMs` and try the [430 ms increase](./examples/timing.json).
 - [MaskPair](https://github.com/DamienHarry/maskpair) counts changed pixels outside masked regions. Set `maxChangedPixels` and try the [540-pixel change](./examples/pixels.json).
 - [RowTrail](https://github.com/DamienHarry/rowtrail) adds edited, added and removed rows. Set `maxChangedRows` and try the [seven changed rows](./examples/rows.json).

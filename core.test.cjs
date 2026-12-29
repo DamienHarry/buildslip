@@ -188,3 +188,28 @@ test("1,200 deterministic subsets verify direction, precedence, exact counts and
     a.deepEqual(core.assess(Object.fromEntries(Object.entries(group).reverse()),limits),data);
   }
 });
+
+test("JUnit uses reported passes, preserves possible move counts and never overrides an input warning",()=>{
+  const s=signal("tests-junit",v=>{v.private="PRIVATE_CASE";v.files.filename="PRIVATE_XML";});
+  const data=core.assess(src.group([s]),{tests:2});
+  a.equal(data.verdict,"over");
+  a.equal(s.value,3);
+  a.deepEqual(s.facts,{retained:3,gained:4,unexpected:0,possibleMoves:1,junitBefore:1,junitCurrent:1});
+  a.equal(core.assess(src.group([s]),{tests:3}).verdict,"passed");
+  const md=render.make().markdown(data),zh=render.make(true).html(data);
+  a.match(md,/Lost JUnit passes/);a.match(md,/Retries may be omitted/);
+  a.match(zh,/同名移动候选 1 对/);
+  a.doesNotMatch(md+zh+JSON.stringify(data),/PRIVATE_|clean tests|稳定测试/);
+  const uncertain=checked("tests-junit",v=>{v.current.mismatch=true;v.guard="review";});
+  a.equal(uncertain.verdict,"review");
+  a.deepEqual(uncertain.rows[0].reasons,["testInput"]);
+});
+test("reject invalid XML provenance, impossible overlaps and invalid file counts",()=>{
+  for(const fn of [v=>v.source="PRIVATE_XML",v=>delete v.files,v=>delete v.source,
+    v=>v.files.before=0,v=>v.files.current=513,v=>v.files.before="1",v=>v.possibleMoves=-1,
+    v=>v.possibleMoves=2,v=>v.current.projects=3,v=>v.projectsChanged=true])
+    invalid(()=>signal("tests-junit",fn));
+  const moved=signal("tests",v=>v.possibleMoves=1);
+  a.equal(moved.facts.possibleMoves,1);
+  a.ok(!Object.hasOwn(moved.facts,"junitBefore"));
+});
