@@ -1,0 +1,53 @@
+name: Report or threshold problem · 汇总与阈值问题
+description: Use an invented measurement to explain a mismatch in output or pass status. 请使用虚构数据。
+body:
+  - type: markdown
+    attributes:
+      value: |-
+        **Public issue · 公开反馈**
+
+        Keep real CI files, URLs, project paths, source and tokens private. Choose an example report and describe the numbers you changed. 请不要提供真实构建报告、网址、文件名、源码或令牌。
+  - type: dropdown
+    id: area
+    attributes:
+      label: Where did it happen? · 出现在哪个功能
+      options:
+        - Measurements · 解析报告
+        - Limits · 阈值规则
+        - Web app · 本地网页
+        - Command line · 命令行
+        - Action · 工作流
+    validations:
+      required: true
+  - type: input
+    id: runtime
+    attributes:
+      label: Environment · 运行环境
+      placeholder: Browser or Node version, OS and release or commit if known
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce · 复现步骤
+      description: Use the built-in demo or list the format, synthetic measurement and expected limit. 请提供格式、虚构实测值与阈值。
+      placeholder: |-
+        1. Load the example.
+        2. Set the span limit to 430.
+        3. Preview the Markdown.
+    validations:
+      required: true
+  - type: textarea
+    id: result
+    attributes:
+      label: Expected and observed · 预期和实际结果
+      description: Which state, margin or exit code did you expect and what did you observe? 请写明预期和实际的状态、余量或退出码。
+    validations:
+      required: true
+  - type: checkboxes
+    id: privacy
+    attributes:
+      label: Before posting · 发布前检查
+      options:
+        - label: I excluded private reports, file names and credentials. 我没有提交私有报告、文件名或凭据。
+          required: true

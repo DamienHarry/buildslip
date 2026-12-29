@@ -1,0 +1,15 @@
+{
+  "format": "rowtrail-counts/1",
+  "before": 12,
+  "after": 13,
+  "same": 7,
+  "changed": 4,
+  "added": 2,
+  "removed": 1,
+  "changedCells": 7,
+  "addedColumns": 0,
+  "removedColumns": 0,
+  "unresolvedGroups": 0,
+  "unresolvedBefore": 0,
+  "unresolvedAfter": 0
+}

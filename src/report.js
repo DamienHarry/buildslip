@@ -1,0 +1,104 @@
+"use strict";
+const SlipReport=(function(core){
+  const labels={
+    tests:["Lost clean tests","丢失的稳定测试"],
+    timing:["Span change","总跨度变化"],
+    pixels:["Changed pixels","可见像素变化"],
+    rows:["Changed rows","变化行数"],
+    performance:["Performance","性能评分"],
+    coverage:["Line coverage","行覆盖率"],
+    passed:["Within limit","达标"],over:["Outside limit","未达标"],
+    missing:["Missing report","缺报告"],unset:["No limit","未设阈值"],review:["Needs review","需核对"],
+    status:["Result","结果"],metric:["Check","检查项"],reading:["Observed","实测值"],
+    limit:["Limit","阈值"],detail:["Context","依据"],margin:["Margin","余量"],
+    testInput:["Resolve the test report warnings first.","请先核对测试报告中的警告。"],
+    scope:["The project selection changed.","项目集合有变化。"],
+    unexpected:["There are unexpected test results.","本次有意外测试结果。"],
+    capture:["Timing or status information is incomplete.","时序或响应状态不完整。"],
+    errors:["HTTP error responses increased.","HTTP 错误响应增多。"],
+    covered:["Every pixel is hidden.","所有像素都被遮挡。"],
+    rowKeys:["Some row identities are unresolved.","部分行的主键不能用于配对。"],
+    columns:["Columns were added or removed.","存在列的增删。"],
+    noScore:["No valid Lighthouse performance score.","没有可用的 Lighthouse 性能评分。"],
+    noLines:["There are no measurable lines.","没有可计量的代码行。"],
+    skippedLines:["Some lines were skipped.","存在跳过的代码行。"],
+    caveat:["Only supplied reports and configured limits are covered. Check that the runs, filters and environments are comparable.",
+      "仅核对已提供的报告和已设阈值。请确认各报告对应同一次检查，筛选与环境可比。"],
+    calendar:["This summary omits input names, paths, URLs, source, screenshots and logs. Review the numbers before sharing.",
+      "汇总省略了输入文件名、路径、网址、源码、截图和日志。分享前请复核数值。"],
+    reviewTitle:["Review required","需要核对"],
+    overTitle:["Limits exceeded","存在未达标项"],
+    passedTitle:["All listed checks within limits","列出的检查均达标"],
+    unsetTitle:["Set limits to complete the review","设置阈值后可判断是否达标"]
+  };
+  const statuses=["passed","over","review","missing","unset"];
+  function make(zh=false){
+    const t=k=>labels[k][+zh];
+    const fmt=n=>n.toLocaleString(zh?"zh-CN":"en-US",{maximumFractionDigits:2});
+    const signed=n=>(n>0?"+":"")+fmt(n);
+    const measure=(key,n,sign=false)=>n===null?"—":(sign?signed(n):fmt(n))+
+      (key==="coverage"?"%":key==="timing"?" ms":"");
+    const observed=row=>measure(row.kind,row.value,row.kind==="timing");
+    const rule=row=>row.limit===null?"—":(row.rule==="min"?"≥ ":"≤ ")+measure(row.kind,row.limit);
+    const delta=row=>row.margin===null?"—":signed(row.margin)+
+      (row.kind==="coverage"?(zh?" 个百分点":" pp"):row.kind==="timing"?" ms":"");
+    const title=data=>t(data.verdict+"Title");
+    const breakdown=data=>statuses.filter(st=>data.counts[st]).map(st=>t(st)+" "+fmt(data.counts[st])).join(" · ");
+    function facts(row){
+      if(row.state==="missing")return zh?"规则要求此报告。":"The limits file requires this report.";
+      const f=row.facts;
+      switch(row.kind){
+        case "tests":return zh?fmt(f.retained)+" 项保留，"+fmt(f.gained)+" 项新增通过，"+fmt(f.unexpected)+" 项意外":
+          fmt(f.retained)+" retained, "+fmt(f.gained)+" gained, "+fmt(f.unexpected)+" unexpected";
+        case "timing":return fmt(f.baseline)+" → "+fmt(f.current)+" ms"+(zh?"，空闲 ":", idle ")+signed(f.idle)+
+          (zh?" ms，独占等待 ":" ms, solo wait ")+signed(f.wait)+" ms";
+        case "pixels":return zh?fmt(f.visible)+" 个可见，"+fmt(f.hidden)+" 个已遮挡":
+          fmt(f.visible)+" visible, "+fmt(f.hidden)+" masked";
+        case "rows":return zh?fmt(f.changed)+" 行修改，"+fmt(f.added)+" 行新增，"+fmt(f.removed)+" 行删除":
+          fmt(f.changed)+" edited, "+fmt(f.added)+" added, "+fmt(f.removed)+" removed";
+        case "performance":return zh?"Lighthouse 性能类别，满分 100":"Lighthouse performance out of 100";
+        case "coverage":return zh?fmt(f.total)+" 行中覆盖了 "+fmt(f.covered)+" 行":
+          fmt(f.covered)+" of "+fmt(f.total)+" lines covered";
+      }
+    }
+    function explanation(row){
+      return [facts(row),...row.reasons.map(t)].join(" ");
+    }
+    const headers=["metric","reading","limit","margin","status","detail"].map(t);
+    const cells=row=>[t(row.kind),observed(row),rule(row),delta(row),t(row.state),explanation(row)];
+    function markdown(data){
+      const table=row=>"| "+row.join(" | ")+" |";
+      return ["## BuildSlip · "+title(data),"","**"+breakdown(data)+"**","",
+        table(headers),"| --- | ---: | ---: | ---: | --- | --- |",...data.rows.map(row=>table(cells(row))),
+        "",t("caveat"),"",t("calendar"),""].join("\n");
+    }
+    function html(data){
+      const escape=s=>String(s).replaceAll("&","&amp;").replaceAll("<","&lt;").replaceAll(">","&gt;");
+      const element=(tag,text)=>"<"+tag+">"+escape(text)+"</"+tag+">";
+      const rows=data.rows.map(row=>'<tr class="'+row.state+'">'+cells(row).map((value,i)=>
+        i?'<td data-label="'+escape(headers[i])+'">'+escape(value)+'</td>':
+          '<th scope="row">'+escape(value)+'<small>'+core.metrics[row.kind].source+'</small></th>').join("")+"</tr>");
+      return ["<!doctype html>",'<html lang="'+(zh?"zh-CN":"en")+'"><head><meta charset="utf-8">',
+        '<meta name="viewport" content="width=device-width,initial-scale=1">',
+        '<meta http-equiv="Content-Security-Policy" content="default-src &#39;none&#39;; style-src &#39;unsafe-inline&#39;; base-uri &#39;none&#39;; form-action &#39;none&#39;">',
+        element("title","BuildSlip · "+title(data)),
+        "<style>",
+        "*{box-sizing:border-box}body{background:#f2f5f2;color:#123331;margin:0;font:15px/1.55 system-ui,sans-serif;font-variant-numeric:tabular-nums}",
+        "main{max-width:1100px;width:94%;margin:4vh auto;padding:3%;background:white;border:1px solid #cfdfd9;border-radius:17px}",
+        "h1{font-size:clamp(23px,4vw,36px);line-height:1.2;letter-spacing:-.03em;margin:12px 0}header strong{color:#066650;letter-spacing:.08em}",
+        "table{margin:25px auto;border-collapse:collapse;width:100%}th,td{text-align:left;vertical-align:top;border-top:1px solid #d1ddd9;padding:12px 8px}",
+        "thead th{font-size:13px;background:#eff5f1;color:#48635e}td:not(:last-child){white-space:nowrap}td:nth-child(5){font-weight:650;color:#805100}",
+        ".passed td:nth-child(5){color:#00654c}.over td:nth-child(5){color:#ad381a}small{font-weight:450;display:block;color:#536967}",
+        "footer{font-size:13px;color:#49625e}footer p{margin:6px 0}tr{break-inside:avoid}",
+        "@media(max-width:870px){table,tbody,tr,td,th{display:block}tr{margin:18px 0}td{border:0;padding:3px 8px}th{padding-top:10px}td:before{content:attr(data-label);display:inline-block;min-width:105px;color:#52645e;font-size:13px;font-weight:500}thead{position:absolute;clip-path:inset(50%);height:1px;width:1px;overflow:hidden}}",
+        "@media print{main{width:100%;border:0;margin:0;padding:0}body{background:white;font-size:11px}th,td{padding:7px 4px}}",
+        "</style></head><body><main><header><strong>BUILDSLIP</strong>",
+        element("h1",title(data)),element("p",breakdown(data)),"</header><table><thead><tr>",
+        headers.map(v=>element("th",v)).join(""),"</tr></thead><tbody>",rows.join("\n"),"</tbody></table><footer>",
+        element("p",t("caveat")),element("p",t("calendar")),"</footer></main></body></html>",""].join("\n");
+    }
+    return Object.freeze({t,fmt,signed,measure,observed,rule,delta,title,breakdown,facts,explanation,markdown,html});
+  }
+  return Object.freeze({make,statuses:Object.freeze(statuses)});
+})(typeof module!=="undefined"&&module.exports?require("./core.js"):BuildSlip);
+if(typeof module!=="undefined"&&module.exports)module.exports=SlipReport;

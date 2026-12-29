@@ -1,0 +1,49 @@
+name: Test the release
+on: [push, pull_request, workflow_dispatch]
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    strategy:
+      matrix:
+        node: [22, 24]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7
+        with:
+          node-version: ${{ matrix.node }}
+          package-manager-cache: false
+      - run: node build.cjs --check
+      - run: node --test *.test.cjs
+      - name: Render the example checks in the job summary
+        id: sample
+        uses: ./
+        with:
+          reports: |
+            examples/tests.json
+            examples/timing.json
+            examples/pixels.json
+            examples/rows.json
+            examples/lighthouse.json
+            examples/coverage.json
+          limits: examples/limits.json
+          check: "false"
+      - name: Verify all output counts
+        env:
+          VERDICT: ${{ steps.sample.outputs.verdict }}
+          PASSED: ${{ steps.sample.outputs.passed }}
+          OVER: ${{ steps.sample.outputs.over }}
+          REVIEW: ${{ steps.sample.outputs.review }}
+          MISSING: ${{ steps.sample.outputs.missing }}
+          UNSET: ${{ steps.sample.outputs.unset }}
+        run: |
+          test "$VERDICT" = over
+          test "$PASSED" = 4
+          test "$OVER" = 2
+          test "$REVIEW" = 0
+          test "$MISSING" = 0
+          test "$UNSET" = 0

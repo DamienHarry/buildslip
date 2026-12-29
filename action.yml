@@ -1,0 +1,35 @@
+name: BuildSlip
+description: Turn Lighthouse, Istanbul and four comparison reports into a compact job summary with explicit thresholds and no raw paths.
+author: DamienHarry
+branding:
+  icon: clipboard
+  color: green
+inputs:
+  reports:
+    description: Relative paths in the workspace, one per line. Up to one JSON report of each supported kind.
+    required: true
+  limits:
+    description: Relative path to the trusted BuildSlip limits JSON, required for check mode
+    required: false
+  check:
+    description: Fail when checks are missing, over budget, incomplete or missing a limit
+    default: "false"
+  language:
+    description: Choose en or zh-CN
+    default: en
+outputs:
+  verdict:
+    description: "passed, over, review or unset"
+  passed:
+    description: Number of checks within limits
+  over:
+    description: Number of conclusive measurements outside limits
+  review:
+    description: Number of inconclusive reports
+  missing:
+    description: Number of required reports missing
+  unset:
+    description: Number of conclusive reports without limits
+runs:
+  using: node24
+  main: action.cjs

@@ -1,0 +1,7 @@
+{
+  "lighthouseVersion": "13.9.1",
+  "requestedUrl": "https://example.invalid/fictional-store",
+  "categories": {
+    "performance": { "id": "performance", "score": 0.93 }
+  }
+}

@@ -1,0 +1,217 @@
+"""Cross-browser checks against the standalone HTML using only synthetic data."""
+import json
+import os
+from pathlib import Path
+import subprocess
+
+from playwright.sync_api import expect, sync_playwright
+
+ROOT = Path(__file__).resolve().parent
+ORIGIN = "https://fixture.test/"
+MARKER = "PRIVATE_BS_"
+
+
+def sample(report, side):
+    return {"name": f"{MARKER}file_{side}.json", "mimeType": "application/json",
+            "buffer": json.dumps(report).encode()}
+
+
+def main():
+    problems = []
+    with sync_playwright() as p:
+        engine = os.getenv("TEST_ENGINE", "chromium")
+        if engine not in ("chromium", "firefox", "webkit"):
+            raise ValueError("TEST_ENGINE must be chromium, firefox or webkit")
+        browser = getattr(p, engine).launch(executable_path=os.getenv(engine.upper()+"_PATH") or None)
+        # All engines route only to these in-memory pages. Chromium additionally
+        # supports offline emulation without blocking the fixture itself.
+        context = browser.new_context(offline=engine == "chromium", locale="en-US",
+                                      viewport={"width":1340, "height":950})
+        pages = {ORIGIN: (ROOT / "index.html").read_bytes()}
+
+        def route(request):
+            url = request.request.url
+            if url not in pages:
+                problems.append(("network", url[:100]))
+                return request.abort()
+            return request.fulfill(content_type="text/html; charset=utf-8", body=pages[url])
+
+        context.route("**/*", route)
+        page = context.new_page()
+        page.set_default_timeout(7600)
+        page.on("pageerror", lambda error: problems.append(("page",str(error))))
+        page.on("console", lambda m: problems.append(("console",m.text[:200])) if m.type=="error" else None)
+        page.goto(ORIGIN)
+        get, click, key = page.locator, page.click, page.keyboard.press
+
+        def save(selector):
+            with page.expect_download() as event:
+                click(selector)
+            d = event.value
+            assert MARKER not in d.suggested_filename
+            body = d.path().read_bytes()
+            assert MARKER.encode() not in body
+            return body
+
+        def fit(width):
+            page.set_viewport_size({"width":width, "height":950})
+            assert page.evaluate("document.documentElement.scrollWidth<=innerWidth"), width
+
+        def summary():
+            click("#preview")
+            result = json.loads(save("#saveJson"))
+            click("#close")
+            return result
+
+        def private():
+            assert MARKER not in page.content()
+
+        names = ["tests","timing","pixels","rows","lighthouse","coverage"]
+        files = ["examples/"+name+".json" for name in names]
+        command = ["node","buildslip.cjs",*files,"--limits","examples/limits.json"]
+        cli = lambda *args:subprocess.check_output([*command,*args],cwd=ROOT)
+        original = json.loads(cli("--format","json"))
+        policy = json.loads((ROOT/"examples/limits.json").read_bytes())
+        fixtures = [json.loads((ROOT/f).read_bytes()) for f in files]
+        fixtures[4]["requestedUrl"]="https://private.invalid/"+MARKER
+        fixtures[4]["audits"]={"time-to-interactive":{"title":MARKER+"log"}}
+        fixtures[5][MARKER+"src/file.js"]={"lines":{"pct":0}}
+        for f in fixtures:
+            f["inputFileName"]=MARKER+"<b>not markup</b>"
+        batch = [sample(f,i) for i,f in enumerate(fixtures)]
+        assert summary()==original
+        expect(get("#track i.passed")).to_have_count(4)
+        expect(get("#track i.over")).to_have_count(2)
+        for language in ("en","zh-CN"):
+            expect(get("html")).to_have_attribute("lang",language)
+            expect(get(".titles span").nth(1)).to_have_text("Observed" if language=="en" else "实测值")
+            for w in (320,375,416,560,680,768,986,1024,1161,1340):
+                fit(w)
+                assert page.evaluate("""()=>Array.from(document.querySelectorAll('.row,.check,.panel,.slip'))
+                    .every(el=>el.scrollWidth<=el.clientWidth+1)"""),(language,w)
+            if os.getenv("CAPTURE_DOCS")=="1":
+                page.screenshot(path=ROOT/"docs"/(language+".png"),full_page=True)
+            click("#guide")
+            expect(get("#modal")).to_be_visible()
+            key("Escape")
+            expect(get("#modal")).to_be_hidden()
+            click("#lang")
+        get("#check-timing button").focus()
+        key("Enter")
+        expect(get("#tip-timing")).to_contain_text("2,410")
+        get("#input-timing").fill("430")
+        expect(get("#track i.over")).to_have_count(1)
+        assert summary()["rows"][1]["margin"]==0
+        get("#input-timing").fill("-5")
+        expect(get("#input-timing")).to_have_attribute("aria-invalid","true")
+        for btn in ("#copy","#preview","#getLimits","#draft"):
+            expect(get(btn)).to_be_disabled()
+        click("#lang")
+        expect(get("#input-timing")).to_have_value("-5")
+        expect(get("#verdict")).to_have_text("请核对阈值")
+        get("#input-timing").focus()
+        key("Escape")
+        expect(get("#input-timing")).to_have_value("250")
+        click("#lang")
+        get("#input-coverage").fill("93.34")
+        expect(get("#track i.over")).to_have_count(3)
+        get("#input-coverage").fill("93.330")
+        expect(get("#preview")).to_be_disabled()
+        click("#reset")
+        assert summary()==original
+        assert json.loads(save("#getLimits"))==policy
+
+        # A real import removes the reports and limits of the demo.
+        get("#reports").set_input_files(batch)
+        expect(get("#sample")).to_be_hidden()
+        expect(get("#summary")).to_have_text("No limit 6")
+        private()
+        expect(get("#getLimits")).to_be_disabled()
+        get("#input-timing").fill("75")
+        click("#draft")
+        expected = json.loads(cli("--format","json"))
+        limits = json.loads(save("#getLimits"))
+        assert limits["maxSpanIncreaseMs"]==75 and limits["minLineCoverage"]==93.33
+        expect(get("#track i.over")).to_have_count(1)
+        get("#limits").set_input_files(sample(policy,8))
+        expect(get("#track i.over")).to_have_count(2)
+        assert summary()==expected
+        private()
+        for language in ("en","zh-CN"):
+            args=["--zh"] if language=="zh-CN" else []
+            click("#preview")
+            md=save("#saveMd")
+            assert md==cli("--format","markdown",*args)
+            assert get("#markdown").input_value()==md.decode()
+            static=save("#saveHtml")
+            assert static==cli("--format","html",*args)
+            assert b"<script" not in static and b"https://" not in static
+            click("#close")
+            pages[ORIGIN+"summary"]=static
+            other=context.new_page()
+            other.goto(ORIGIN+"summary")
+            expect(other.locator("tbody tr")).to_have_count(6)
+            expect(other.locator("tbody tr.over")).to_have_count(2)
+            assert not other.locator("script,iframe,a,img").count()
+            for w in [320,375,768,871,1100]:
+                other.set_viewport_size({"width":w,"height":900})
+                assert other.evaluate("document.documentElement.scrollWidth<=innerWidth"),(language,w)
+            other.close()
+            click("#lang")
+        private()
+
+        # Clipboard denial must fall back to selectable Markdown.
+        page.evaluate("""()=>{Object.defineProperty(navigator,"clipboard",{configurable:true,value:{
+            writeText:()=>Promise.reject(Error("denied"))}})}""")
+        click("#copy")
+        expect(get("#modal")).to_be_visible()
+        expect(get("#markdown")).to_be_focused()
+        assert get("#markdown").input_value()==cli().decode()
+        click("#close")
+        page.evaluate("""()=>{Object.defineProperty(navigator,"clipboard",{configurable:true,value:{
+            writeText:text=>{window.copied=text;return Promise.resolve()}}})}""")
+        click("#copy")
+        expect(get("#copyTitle")).to_have_text("Copied")
+        assert page.evaluate("window.copied")==cli().decode()
+        for invalid in [[batch[0],batch[0]],[batch[0],sample({},3)],[sample(policy,7)],batch+[batch[0]]]:
+            get("#reports").set_input_files(invalid)
+            expect(get("#error")).to_contain_text("kept")
+            assert summary()==expected
+            private()
+        get("#limits").set_input_files(sample({**policy,"arbitrary":MARKER},5))
+        expect(get("#error")).to_contain_text("kept")
+        assert summary()==expected
+        # The next run is a whole replacement. It cannot borrow old passes.
+        get("#reports").set_input_files([batch[4],batch[5]])
+        expect(get("#summary")).to_contain_text("Missing report 4")
+        assert get("#input-tests").evaluate("f=>f.readOnly")
+        assert summary()["verdict"]=="review"
+        pages[ORIGIN+"offline"]=save("#offline")
+        click("#clear")
+        expect(get("#empty")).to_be_visible()
+        assert get("#rows").text_content()==get("#items").text_content()==""
+        private()
+        click("#example")
+        get("#limits").set_input_files(sample(policy,5))
+        expect(get("#sample")).to_be_hidden()
+        expect(get("#summary")).to_have_text("Missing report 6")
+        expect(get("#copy")).to_be_disabled()
+        no_score={**fixtures[4],"runtimeError":{"message":MARKER}}
+        get("#reports").set_input_files([sample(no_score,4),batch[5]])
+        expect(get("#check-performance")).to_have_attribute("data-state","review")
+        expect(get("#tip-performance")).to_be_visible()
+        assert summary()["counts"]["review"]==1
+        fit(320)
+        private()
+        page.goto(ORIGIN+"offline")
+        expect(get("#sample")).to_be_visible()
+        assert summary()==expected
+        assert page.evaluate("[localStorage.length,sessionStorage.length]")==[0,0]
+        assert not problems,problems
+        context.close()
+        browser.close()
+    print(engine,"OK · imports, thresholds, missing checks, privacy, clipboard, offline app, three exports")
+
+
+if __name__=="__main__":
+    main()

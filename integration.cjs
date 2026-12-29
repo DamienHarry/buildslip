@@ -1,0 +1,80 @@
+"use strict";
+// Optional. Runs the source code in four explicitly supplied local checkouts.
+// Use only a directory containing checkouts you reviewed and trust.
+const fs=require("node:fs"),path=require("node:path");
+const assert=require("node:assert/strict");
+const input=require("./src/input.js"),core=require("./src/core.js"),render=require("./src/report.js");
+if(process.argv.length!==4||process.argv[2]!=="--sources"){
+  console.error("Usage: node integration.cjs --sources PARENT_OF_TRUSTED_CHECKOUTS");
+  process.exit(2);
+}
+const file=(repo,name)=>path.resolve(process.argv[3],repo,name);
+const source=(repo,name="src/core.js")=>require(file(repo,name));
+const table=source("rowtrail"),har=source("har-silhouette"),suite=source("suite-delta");
+const pixels=source("maskpair","src/core.mjs");
+const fixture=source("suite-delta","examples/create.cjs");
+const read=(repo,name)=>fs.readFileSync(file(repo,"examples/"+name),"utf8");
+const expected=name=>JSON.parse(fs.readFileSync(path.join(__dirname,"examples",name+".json"),"utf8"));
+const original=[
+  table.summary(table.compare(...["before","after"].map(n=>table.parse(read("rowtrail",n+".csv"))),table.recipe(["sku"]))),
+  har.compare(har.parse(read("har-silhouette","baseline.json")),har.parse(read("har-silhouette","demo.har"))),
+  suite.compare(...[0,1].map(i=>suite.project(fixture(i)))).summary
+];
+for(const [i,name] of ["rows","timing","tests"].entries())
+  assert.deepEqual(original[i],expected(name),name+" example drift");
+console.log("Three original reports match. Pixel checks below use in-memory rasters.");
+
+let seed=451026;
+const rnd=n=>((seed=(Math.imul(seed,1664525)+1013904223)>>>0)>>>8)%n;
+function sheet(){
+  const ids=rnd(20)+1;
+  const rows=Array.from({length:rnd(26)},()=>[rnd(5)?rnd(ids):"",rnd(10)].join(","));
+  return table.parse(["id,price",...rows].join("\n")+"\n","comma");
+}
+function trace(){
+  const entries=Array.from({length:rnd(15)+1},()=>{
+    const time=rnd(140);
+    return {startedDateTime:new Date(1_760_000_000_000+rnd(800)).toISOString(),time,
+      request:{url:"https://private.example.invalid/"+rnd(100)},
+      response:{status:rnd(8)?200:404},timings:{blocked:0,dns:0,connect:0,send:0,wait:time,receive:0}};
+  });
+  return har.fromHAR({log:{entries}});
+}
+function tests(){
+  const v=fixture(rnd(2));
+  const section=v.suites[0].suites[0].specs;
+  if(rnd(3)===0){
+    const spec=section[rnd(section.length)];
+    v.stats[spec.tests[0].status]++;section.push(spec);
+  }
+  if(rnd(4)===0)v.errors.push({message:"PRIVATE_SYNTHETIC_TEXT"});
+  if(rnd(4)===0)v.config.shard={total:2,current:1};
+  return suite.project(v);
+}
+function mask(){
+  const w=rnd(29)+1,h=rnd(20)+1;
+  const masks=Array.from({length:rnd(5)},()=>{
+    const x=rnd(w),y=rnd(h);
+    return [x,y,1+rnd(w-x),1+rnd(h-y)];
+  });
+  const image=()=>Uint8ClampedArray.from({length:w*h*4},(_,i)=>i%4===3?255:rnd(256));
+  return pixels.compare(image(),image(),pixels.layout(w,h,masks)).counts;
+}
+const enc=new TextEncoder();
+const processReport=v=>input.project(input.parse(enc.encode(JSON.stringify(v))));
+for(let turn=0;turn<300;turn++){
+  const row=table.summary(table.compare(sheet(),sheet(),table.recipe(["id"])));
+  const timing=har.compare(trace(),trace());
+  const test=suite.compare(tests(),tests()).summary;
+  const picture=mask();
+  const group=input.group([row,timing,picture,test].map(processReport));
+  assert.equal(group.rows.value,row.added+row.changed+row.removed);
+  assert.equal(group.timing.value,timing.current.span-timing.baseline.span);
+  assert.equal(group.pixels.value,picture.visible?picture.changed:null);
+  assert.equal(group.tests.value,test.lost);
+  const data=core.assess(group,core.limits(expected("limits")));
+  assert.equal(data.rows.length,6);
+  assert.equal(data.counts.missing,2);
+  assert.doesNotMatch(render.make(!!(turn%2)).markdown(data),/PRIVATE_|private\.example|store\.spec|Checkout/);
+}
+console.log("300 runs · 1,200 generated reports passed projection, accounting and privacy checks.");

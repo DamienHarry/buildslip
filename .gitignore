@@ -1,0 +1,10 @@
+node_modules/
+coverage/
+*.json
+!examples/*.json
+*.log
+buildslip*.md
+buildslip*.html
+__pycache__/
+.venv/
+.DS_Store

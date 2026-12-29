@@ -1,0 +1,9 @@
+{
+  "format": "buildslip-limits/1",
+  "maxLostTests": 0,
+  "maxSpanIncreaseMs": 250,
+  "maxChangedPixels": 600,
+  "maxChangedRows": 10,
+  "minPerformance": 90,
+  "minLineCoverage": 90
+}

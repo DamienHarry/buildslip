@@ -1,0 +1,346 @@
+const $=id=>document.getElementById(id),all=s=>Array.from(document.querySelectorAll(s));
+const core=BuildSlip,src=SlipInput;
+const pristine="<!doctype html>\n"+document.documentElement.outerHTML+"\n";
+const words={
+  headline:["What needs a closer look?","哪些检查需要再看一眼？"],
+  example:["Example","示例"],local:["Files stay local","文件仅在本机处理"],
+  offline:["Download offline app","下载离线应用"],guide:["Guide","指南"],
+  sub:["Drop JSON reports from one run together. Adjust limits and share a review.","一次拖入同一轮的 JSON 报告，调整阈值后分享检查结果。"],
+  open:["Open reports","打开报告"],loadLimits:["Load limits","载入规则"],
+  checks:["Checks","检查项"],draft:["Fill blank limits","补齐空阈值"],reset:["Reset limits","重置阈值"],
+  hint:["A blank limit leaves a check unrated.","阈值留空时，该项不判定达标。"],
+  draftTip:["Fill empty limits with the current readings. Existing limits stay in place.","用当前实测值填补空缺，不覆盖已有阈值。"],
+  getLimits:["Save limits","保存规则"],quick:["Review summary","审查摘要"],
+  attention:["Check","检查项"],custom:["Edited","已调整"],loaded:["Loaded","已载入"],none:["No limits","未设阈值"],
+  interpret:["A negative margin is the distance to the limit. Missing or incomplete evidence still needs review.",
+    "负数表示距离达标还差多少。材料不完整时，即使数值达标也要核对。"],
+  copy:["Copy Markdown","复制 Markdown"],copied:["Copied","复制成功"],preview:["Preview & export","预览与导出"],
+  safe:["Numbers and fixed labels only. Review before sharing.","只保留数值与固定标签，分享前请复核。"],
+  privacy:["No uploads or saved inputs.","不上传或保存输入。"],
+  emptyTitle:["Start a review","开始审查"],emptyBody:["Drop up to six JSON reports at once, or load a limits file first. Each import replaces the previous reports.",
+    "一起拖入最多六份 JSON 报告，也可以先载入规则。每次导入会替换整组报告。"],
+  formats:["Supported reports","支持的格式"],demo:["Load example","载入示例"],clear:["Clear","清空"],close:["Close","关闭"],
+  maximum:["Maximum","上限"],minimum:["Minimum","下限"],invalid:["Check the limits","请核对阈值"],
+  invalidTip:["Use a whole number from 0 to ","请输入整数，范围为 0 至 "],
+  decimalTip:["Use 0–100, up to 2 decimals.","输入 0 到 100，最多两位小数。"],
+  invalidSummary:["Fix invalid entries to export.","请修正无效设置再导出。"],
+  reportOnly:["Choose a report before exporting.","请先选择一份报告。"],
+  loadingLabel:["Reading locally…","正在本机读取…"],preserved:["The previous view was kept.","已保留原有视图。"],
+  first:["The first real import clears the example, including its limits.","首次载入真实文件会清除示例及其规则。"],
+  help1:["Choose one JSON report per tool. A new batch replaces all reports and keeps your own limits. Load a trusted limits file separately. Input files have a 12 MiB limit each.",
+    "每种工具限一份 JSON。一次载入整组报告，原报告全部替换，自定阈值保留。请单独载入可信的规则文件。每份报告不超过 12 MiB。"],
+  help2:["Set limits directly in the list. A saved limit also requires that report next time. Fill blank limits uses the current measurements as a draft. Review it before using it in CI.",
+    "直接在列表里设置阈值。保存了某项规则，下一次就会要求提供对应报告。「补齐空阈值」使用本次数值起草规则，接入持续集成前请复核。"],
+  help3:["Select a check to see its basis. In the example, change the span limit from 250 to 430 ms. The timing passes at equality, but four clean tests are still lost.",
+    "点检查项查看依据。示例中把总跨度阈值从 250 改成 430 毫秒，计时项刚好达标，仍能看到 4 项稳定测试丢失。"],
+  help4:["A report can contain secrets. Raw source, names, paths, URLs and logs are discarded. Counts may still reveal sensitive patterns. Opening the hosted app contacts GitHub Pages.",
+    "原报告可能含敏感信息。应用只提取所需计数，不保留源码、名称、路径、网址和日志。数据分布仍可能敏感。打开在线版会访问 GitHub Pages。"],
+  shareHint:["Review the full summary below. Save a static HTML page, Markdown or aggregate JSON. The limits file stores numbers and metric keys only.",
+    "请先复核下面的完整摘要。可保存无脚本 HTML、Markdown 或汇总 JSON。规则文件只存数值和检查项标识。"],
+  manual:["Select and copy the Markdown below.","请选中下方 Markdown 手动复制。"],
+  static:["Static HTML","静态 HTML"],summaryJSON:["Summary JSON","汇总 JSON"],
+  stripped:["Input paths, test titles and URLs are omitted.","省略了输入路径、测试名和网址。"],
+  units:["points","分"],unrated:["Check limits","检查阈值"],
+  pending:["Waiting for reports","等待报告"],require:["Required","需提供"],
+  exampleMode:["Sample limits","示例规则"],sourceGuide:["Report formats","报告格式"]
+};
+const helpFormats={
+  tests:["SuiteDelta summary","SuiteDelta 汇总"],
+  timing:["HAR Silhouette comparison JSON","HAR Silhouette 两次对比 JSON"],
+  pixels:["MaskPair counts","MaskPair 计数"],
+  rows:["RowTrail counts","RowTrail 计数"],
+  performance:["Lighthouse JSON report","Lighthouse JSON 报告"],
+  coverage:["Istanbul / nyc coverage-summary.json","Istanbul / nyc 的 coverage-summary.json"]
+};
+const formulas={
+  tests:["Clean tests that changed or went missing. A project change or unexpected result needs review.",
+    "计入不再稳定通过或消失的检查。项目集合变化或意外结果需单独核对。"],
+  timing:["Current request span minus baseline span. Added HTTP errors and incomplete captures need review.",
+    "本次请求总跨度减去基准总跨度。HTTP 错误增加或采集不完整需核对。"],
+  pixels:["Differences in the visible parts of the two images. Check the masks and tolerance in the source tool.",
+    "比较两张图未遮挡区域的变化像素。请在原工具核对遮挡范围和容差。"],
+  rows:["Edited, added and removed rows combined. Unresolved keys or changed columns require review.",
+    "修改、新增和移除的行数之和。主键未解决或表头增删时需核对。"],
+  performance:["Performance category score × 100. Check device and network settings across runs.",
+    "性能类别分数乘以 100。请核对运行时的设备和网络设置。"],
+  coverage:["Covered lines divided by total lines. The percentage is rounded down to two decimals.",
+    "已覆盖行数除以总行数，百分数向下取两位小数。"]
+};
+let zh=/^zh/i.test(navigator.language),r=SlipReport.make(zh);
+const t=k=>words[k]?words[k][+zh]:r.t(k);
+let reports={},limits={},saved={},editing={},demo=false,changed=false,data=null,loading=false;
+let generation=0,revision=0,copyReset;
+function el(tag,cls,text){
+  const node=document.createElement(tag);
+  if(cls)node.className=cls;
+  if(text!==undefined)node.textContent=text;
+  return node;
+}
+function icon(key){
+  const ns="http://www.w3.org/2000/svg";
+  const svg=document.createElementNS(ns,"svg"),use=document.createElementNS(ns,"use");
+  use.setAttribute("href","#i-"+key);
+  svg.setAttribute("aria-hidden","true");svg.append(use);
+  return svg;
+}
+function button(key,id,fn){
+  const node=el("button",null,t(key));node.type="button";node.id=id;node.onclick=fn;return node;
+}
+function notice(text=""){
+  $("error").hidden=!text;$("error").textContent=text;
+}
+function translate(){
+  r=SlipReport.make(zh);
+  document.documentElement.lang=zh?"zh-CN":"en";
+  $("lang").textContent=zh?"English":"中文";$("lang").lang=zh?"en":"zh-CN";
+  for(const node of all("[data-t]"))node.textContent=t(node.dataset.t);
+  for(const node of all("[data-aria]")){
+    node.title=t(node.dataset.aria);node.setAttribute("aria-label",node.title);
+  }
+  $("draft").title=t("draftTip");
+}
+function measurement(kind){
+  const field=core.metrics[kind];
+  const panel=el("div","check");panel.id="check-"+kind;
+  const row=el("div","row");
+  const more=el("button","more");
+  const glyph=el("i","glyph");glyph.append(icon(kind));
+  const label=el("span","caption");
+  label.append(el("b",null,t(kind)),el("small",null,field.source));
+  more.append(glyph,label,el("i","chevron"));
+  const tip=el("div","tip");tip.id="tip-"+kind;tip.hidden=true;
+  more.setAttribute("aria-expanded","false");more.setAttribute("aria-controls",tip.id);
+  more.onclick=()=>{tip.hidden=!tip.hidden;more.setAttribute("aria-expanded",String(!tip.hidden));};
+  const value=el("div","reading");
+  const screen=el("span","sr",t("reading")+" ");
+  value.append(screen,el("strong","number"));
+  const input=el("input");
+  input.type="text";input.inputMode=field.min?"decimal":"numeric";input.autocomplete="off";
+  input.maxLength=15;input.placeholder="—";input.id="input-"+kind;
+  input.setAttribute("aria-label",t(kind)+" · "+t(field.min?"minimum":"maximum")+
+    (kind==="timing"?" ms":kind==="coverage"?" %":""));
+  input.value=editing[kind]??String(limits[kind]??"");
+  input.readOnly=!reports[kind];input.disabled=loading;
+  const limit=el("label","limit");
+  limit.append(el("span","op",field.min?"≥":"≤"),input);
+  const result=el("span","result");
+  const reason=el("p","invalid");reason.id="warning-"+kind;reason.hidden=true;
+  reason.textContent=field.min?t("decimalTip"):t("invalidTip")+r.fmt(field.max)+(zh?"。":".");
+  input.setAttribute("aria-describedby",reason.id);
+  input.oninput=()=>{
+    editing[kind]=input.value;
+    changed=true;notice();refresh();
+  };
+  input.onkeydown=e=>{
+    if(e.isComposing)return;
+    if(e.key==="Escape"){
+      e.preventDefault();input.value=String(saved[kind]??"");input.oninput();
+    }
+    if(e.key==="Enter")input.blur();
+  };
+  row.append(more,value,limit,result);panel.append(row,reason,tip);
+  return panel;
+}
+function parseSettings(){
+  const values={},invalid=new Set();
+  for(const kind of core.kinds){
+    const field=$("input-"+kind);
+    if(!field)continue;
+    if(field.value.trim()!==""){
+      try{values[kind]=core.fromText(kind,field.value.trim());}
+      catch{invalid.add(kind);}
+    }
+    field.setAttribute("aria-invalid",String(invalid.has(kind)));
+    $("warning-"+kind).hidden=!invalid.has(kind);
+  }
+  return {values,invalid};
+}
+function updateCard(row,invalid){
+  const panel=$("check-"+row.kind);
+  const state=invalid?"invalid":row.state;
+  panel.dataset.state=state;
+  panel.querySelector(".number").textContent=r.observed(row);
+  panel.querySelector(".result").textContent=t(state==="invalid"?"unrated":state);
+  const tip=$("tip-"+row.kind);
+  tip.replaceChildren(el("b",null,r.explanation(row)),el("p",null,formulas[row.kind][+zh]));
+  if(row.reasons.length&&tip.hidden&&!tip.dataset.seen){
+    tip.dataset.seen="1";tip.hidden=false;
+    panel.querySelector(".more").setAttribute("aria-expanded","true");
+  }
+}
+function refresh(){
+  revision++;clearTimeout(copyReset);$("copyTitle").textContent=t("copy");
+  const {values,invalid}=parseSettings();
+  const empty=!Object.keys(reports).length&&!Object.keys(values).length;
+  const valid=!invalid.size;
+  limits=values;
+  const present=Object.keys(reports).length;
+  const disabled=loading||!valid||!present;
+  $("copy").disabled=$("preview").disabled=disabled;
+  $("getLimits").disabled=loading||!valid||!Object.keys(limits).length;
+  $("draft").disabled=disabled||Object.keys(core.observed(reports,values)).length===Object.keys(values).length;
+  $("reset").disabled=loading||!changed;
+  $("open").disabled=$("loadLimits").disabled=loading;
+  $("clear").disabled=empty&&!loading;
+  $("stage").hidden=empty;$("empty").hidden=!empty;
+  $("sample").hidden=!demo;$("example").hidden=demo&&!changed;
+  if(empty){
+    data=null;
+    for(const id of ["mode","count","verdict","summary","track","items"])$(id).replaceChildren();
+    return;
+  }
+  const view=core.assess(reports,values);
+  data=valid?view:null;
+  const rows=view.rows;
+  $("count").textContent=String(rows.length);
+  $("mode").textContent=t(changed?"custom":demo?"exampleMode":Object.keys(saved).length?"loaded":"none");
+  $("verdict").textContent=valid?r.title(view):t("invalid");
+  $("summary").textContent=valid?r.breakdown(view):t("invalidSummary");
+  const bar=$("track"),list=$("items");
+  bar.replaceChildren();list.replaceChildren();
+  for(const row of rows){
+    const bad=invalid.has(row.kind);
+    const state=bad?"invalid":row.state;
+    const mark=el("i",state);bar.append(mark);
+    const item=el("div","spread item "+state);
+    const stat=bad||row.state==="review"||row.margin===null?"—":r.delta(row);
+    item.append(el("span",null,t(row.kind)),el("strong",null,stat));
+    list.append(item);
+    updateCard(row,bad);
+  }
+}
+function render(){
+  translate();
+  const rows=$("rows");
+  rows.replaceChildren(...core.kinds.filter(k=>reports[k]||Object.hasOwn(limits,k)||
+    Object.hasOwn(editing,k)).map(measurement));
+  refresh();
+}
+function setRun(group,values,isDemo=false){
+  reports=group;limits={...values};saved={...values};editing={};
+  changed=false;demo=isDemo;loading=false;
+  notice();render();
+}
+function loadDemo(){
+  generation++;
+  setRun(src.group(sample.files.map(src.project)),core.limits(sample.limits),true);
+}
+
+async function load(files,policy=false){
+  if(!files.length||$("modal").open)return;
+  const ticket=++generation;
+  loading=true;notice(t("loadingLabel"));refresh();
+  for(const field of all(".limit input"))field.disabled=true;
+  try{
+    src.need(files.length<=(policy?1:src.maxFiles),"size");
+    const records=[];
+    for(const file of files){
+      src.need(file.size<=(policy?65536:src.maxBytes),"size");
+      const raw=await file.arrayBuffer();
+      if(ticket!==generation)return;
+      const obj=src.parse(raw,policy);
+      records.push(policy?core.limits(obj):src.project(obj));
+    }
+    if(policy)setRun(demo?{}:reports,records[0]);
+    else{
+      const group=src.group(records);
+      // If a limit edit is invalid, leave that edit and the last run intact.
+      if(!demo&&parseSettings().invalid.size)throw new src.SlipError("policy");
+      setRun(group,demo?{}:limits);
+    }
+  }catch(err){
+    if(ticket!==generation)return;
+    loading=false;
+    for(const field of all(".limit input"))field.disabled=false;
+    refresh();
+    const issue=err instanceof src.SlipError?err:new src.SlipError("file");
+    notice(issue.local(zh)+(!$("stage").hidden?" "+t("preserved"):""));
+  }
+}
+function save(filename,text,type="application/json"){
+  const url=URL.createObjectURL(new Blob([text],{type:type+";charset=utf-8"}));
+  const anchor=el("a");anchor.download="buildslip"+filename;anchor.href=url;
+  document.body.append(anchor);anchor.click();anchor.remove();
+  setTimeout(()=>URL.revokeObjectURL(url),30000);
+}
+function modal(title){
+  $("modalTitle").textContent=t(title);
+  $("body").replaceChildren();
+  $("modal").showModal();
+  return $("body");
+}
+function guide(){
+  const root=modal("guide");
+  root.append(el("p",null,t("help1")),el("p",null,t("first")),el("h3",null,t("sourceGuide")));
+  const list=el("ul");
+  for(const key of core.kinds)list.append(el("li",null,helpFormats[key][+zh]));
+  root.append(list,el("p",null,t("help2")),el("p",null,t("help3")),el("p",null,t("help4")));
+}
+const json=data=>JSON.stringify(data,null,2)+"\n";
+function preview(manual=false){
+  if(!data||loading)return;
+  const root=modal("preview");
+  const text=r.markdown(data);
+  const box=el("textarea");box.readOnly=true;box.spellcheck=false;
+  box.setAttribute("aria-label","Markdown");box.id="markdown";box.value=text;
+  const buttons=el("div","flex downloads");
+  const md=el("button",null,"Markdown");md.id="saveMd";
+  md.onclick=()=>save("-summary.md",text,"text/markdown");
+  buttons.append(md,button("static","saveHtml",()=>save("-summary.html",r.html(data),"text/html")),
+    button("summaryJSON","saveJson",()=>save("-summary.json",json(data))));
+  root.append(el("p",null,t(manual?"manual":"shareHint")),box,buttons);
+  if(manual){box.focus();box.select();}
+}
+$("copy").onclick=async()=>{
+  if(!data||loading)return;
+  const id=revision;
+  try{
+    await navigator.clipboard.writeText(r.markdown(data));
+    if(id!==revision)return;
+    $("copyTitle").textContent=t("copied");
+    clearTimeout(copyReset);
+    copyReset=setTimeout(()=>{$("copyTitle").textContent=t("copy");},2200);
+  }catch{
+    if(id===revision&&!$("modal").open)preview(true);
+  }
+};
+$("preview").onclick=()=>preview();
+$("close").onclick=()=>$("modal").close();
+$("modal").onclose=()=>{if(!$("modal").open)$("body").replaceChildren();};
+$("getLimits").onclick=()=>save("-limits.json",json(core.exportLimits(limits)));
+$("offline").onclick=()=>save(".html",pristine,"text/html");
+$("lang").onclick=()=>{
+  zh=!zh;notice();render();
+  if(loading)notice(t("loadingLabel"));
+};
+$("example").onclick=loadDemo;
+$("guide").onclick=$("formats").onclick=guide;
+$("clear").onclick=()=>{generation++;setRun({},{});};
+$("draft").onclick=()=>{
+  limits=core.observed(reports,limits);editing={};changed=true;
+  notice();render();
+};
+$("reset").onclick=()=>{
+  limits={...saved};editing={};changed=false;
+  notice();render();
+};
+for(const [trigger,id] of [["open","reports"],["loadLimits","limits"]]){
+  $(trigger).onclick=()=>$(id).click();
+  $(id).onchange=event=>{
+    const files=Array.from(event.target.files);event.target.value="";
+    load(files,id==="limits");
+  };
+}
+document.addEventListener("dragover",event=>{
+  if(event.dataTransfer?.types.includes("Files")){
+    event.preventDefault();document.body.classList.add("dropping");
+  }
+});
+document.addEventListener("dragleave",e=>{if(!e.relatedTarget)document.body.classList.remove("dropping");});
+document.addEventListener("drop",event=>{
+  document.body.classList.remove("dropping");
+  if(!event.dataTransfer?.files.length)return;
+  event.preventDefault();
+  load([...event.dataTransfer.files]);
+});
+loadDemo();

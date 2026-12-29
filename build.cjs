@@ -1,0 +1,28 @@
+"use strict";
+const {join}=require("node:path");
+const fs=require("node:fs");
+const {createHash}=require("node:crypto");
+const read=name=>fs.readFileSync(join(__dirname,name),"utf8").replace(/\r\n/g,"\n").trimEnd();
+const names=["tests","timing","pixels","rows","lighthouse","coverage"];
+function build(){
+  const files=names.map(n=>JSON.parse(read("examples/"+n+".json")));
+  const limits=JSON.parse(read("examples/limits.json"));
+  const sample=JSON.stringify({files,limits}).replaceAll("<","\\u003c");
+  const script=["\n/*\n"+read("LICENSE")+"\n*/","(()=>{",'"use strict";',
+    read("src/input.js"),read("src/core.js"),read("src/report.js"),
+    "const sample="+sample+";",read("src/app.js"),"})();\n"].join("\n");
+  const css=read("src/style.css");
+  if(/<\/script/i.test(script)||/<\/style/i.test(css))throw Error("Unexpected closing tag.");
+  const data={CSS:css,CODE:script,HASH:createHash("sha256").update(script).digest("base64")};
+  return read("src/index.html").replace(/@@([A-Z]+)@@/g,(_,key)=>{
+    if(!Object.hasOwn(data,key))throw Error("Unknown placeholder "+key);
+    return data[key];
+  })+"\n";
+}
+if(require.main===module){
+  const page=build();
+  if(process.argv.includes("--check")){
+    if(read("index.html")+"\n"!==page)throw Error("Rebuild index.html with node build.cjs.");
+  }else fs.writeFileSync(join(__dirname,"index.html"),page);
+}
+module.exports=build;
