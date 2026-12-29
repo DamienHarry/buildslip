@@ -8,12 +8,16 @@ function build(){
   const files=names.map(n=>JSON.parse(read("examples/"+n+".json")));
   const limits=JSON.parse(read("examples/limits.json"));
   const sample=JSON.stringify({files,limits}).replaceAll("<","\\u003c");
+  const patchExample=JSON.stringify({diff:read("examples/change/shipping.diff")+"\n",
+    report:read("examples/change/current.json")}).replaceAll("<","\\u003c");
   const script=["\n/*\n"+read("LICENSE")+"\n*/","(()=>{",'"use strict";',
     read("src/input.js"),read("src/core.js"),read("src/report.js"),
-    "const sample="+sample+";",read("src/app.js"),"})();\n"].join("\n");
-  const css=read("src/style.css");
+    read("src/patch/diff.js"),read("src/patch/reports.js"),read("src/patch/engine.js"),
+    "const sample="+sample+";", "const patchSample="+patchExample+";",
+    read("src/app.js"),read("src/patch/ui.js"),"})();\n"].join("\n");
+  const css=read("src/style.css")+"\n"+read("src/patch/panel.css");
   if(/<\/script/i.test(script)||/<\/style/i.test(css))throw Error("Unexpected closing tag.");
-  const data={CSS:css,CODE:script,HASH:createHash("sha256").update(script).digest("base64")};
+  const data={PATCH:read("src/patch/panel.html"),CSS:css,CODE:script,HASH:createHash("sha256").update(script).digest("base64")};
   return read("src/index.html").replace(/@@([A-Z]+)@@/g,(_,key)=>{
     if(!Object.hasOwn(data,key))throw Error("Unknown placeholder "+key);
     return data[key];

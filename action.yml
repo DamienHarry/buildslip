@@ -1,5 +1,5 @@
 name: BuildSlip
-description: Turn Lighthouse, Istanbul and four comparison reports into a compact job summary with explicit thresholds and no raw paths.
+description: Review patch coverage, Lighthouse, Istanbul and four comparison reports with limits and no raw paths in the summary.
 author: DamienHarry
 branding:
   icon: clipboard
@@ -7,7 +7,16 @@ branding:
 inputs:
   reports:
     description: Relative paths in the workspace, one per line. Up to one JSON report of each supported kind.
-    required: true
+    required: false
+  patch:
+    description: Workspace path of a unified Git diff. Supply line_report too.
+    required: false
+  line_report:
+    description: Workspace path of LCOV, coverage.py JSON or Istanbul coverage-final.json.
+    required: false
+  coverage_root:
+    description: Exact path prefix to strip from coverage paths. Does not access this directory.
+    required: false
   limits:
     description: Relative path to the trusted BuildSlip limits JSON, required for check mode
     required: false

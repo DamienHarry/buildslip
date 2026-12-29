@@ -222,10 +222,94 @@ def main():
         expect(get("#sample")).to_be_visible()
         assert summary()==expected
         assert page.evaluate("[localStorage.length,sessionStorage.length]")==[0,0]
+
+        page.goto(ORIGIN+"#patch")
+        # Navigating only the hash need not reload the document.
+        page.reload()
+        expect(get("#pcRuling")).to_have_attribute("data-state","review")
+        expect(get("#pcMeasured")).to_have_text("77.77%")
+        expect(get("#pcLabels button")).to_have_count(2)
+        click("#pcExpandLabels")
+        expect(get("#pcLabels button")).to_have_count(3)
+        click("#pcExpandLabels")
+        expect(get("#pcLabels button")).to_have_count(2)
+        get("#pcLabels button").first.click()
+        assert get(".pcLine").count()==6
+        click("#pcResetLabels")
+        click('#pcFilters [data-filter="missed"]')
+        assert get(".pcNum").all_inner_texts()==["+10","+13"]
+        assert get(".pcLine code").all_text_contents()[0].strip()=="cost += 6"
+        for language in ("en","zh-CN"):
+            for w in (320,370,460,540,768,980,1012,1340):
+                fit(w)
+            click("#lang")
+        for val,expected_state in [("bad","invalid"),("60","passed"),("90","over"),("80","review")]:
+            get("#pcLimit").fill(val)
+            expect(get("#pcRuling")).to_have_attribute("data-state",expected_state)
+            assert get("#pcUse").is_disabled()==(val=="bad")
+        gd=ROOT/"examples/change"
+        raw=(gd/"counts.json").read_bytes()
+        assert save("#pcSave")==raw
+        click("#pcUse")
+        expect(get("#check-patch")).to_have_attribute("data-state","review")
+        assert summary()["rows"][0]["facts"]["unreported"]==2
+        click("#example")
+        expect(get("#track i.passed")).to_have_count(4)
+
+        def upload(name, raw):
+            return {"name":name,"mimeType":"application/octet-stream","buffer":raw}
+        d=(gd/"shipping.diff").read_text().replace("app/delivery.py","app/"+MARKER+".py").replace("return cost","<b>PRIVATE_SOURCE</b>")
+        c=(gd/"current.json").read_text().replace("app/delivery.py","/repo/app/"+MARKER+".py").replace("test_fee.py",MARKER+"_ctx.py")
+        pair=[upload(MARKER+".json",c.encode()),upload(MARKER+".diff",d.encode())]
+        get("#reports").set_input_files(batch)
+        expect(get("#sample")).to_be_hidden()
+        get("#limits").set_input_files(sample(policy,6))
+        expect(get("#track i.passed")).to_have_count(4)
+        click("#inspectPatch")
+        click("#pcDemo")
+        expect(get("#pcUse")).to_be_disabled()
+        get("#pcFiles").set_input_files(pair)
+        expect(get("#pcSample")).to_be_hidden()
+        expect(get("#pcRuling")).to_have_attribute("data-state","review")
+        expect(get('#pcFilters [data-filter="unmatched"]')).to_be_visible()
+        assert "PRIVATE_SOURCE" not in page.content()
+        expect(get("#pcCandidate")).to_have_text("/repo/")
+        click("#pcTryPrefix")
+        expect(get("#pcMeasured")).to_have_text("77.77%")
+        expect(get("#pcHint")).to_be_hidden()
+        click("#pcOptions")
+        get("#pcPrefix").fill("/repo")
+        expect(get("#pcSave")).to_be_disabled()
+        click("#pcApplyRoot")
+        expect(get("#pcMeasured")).to_have_text("77.77%")
+        assert not get("#pcSource").is_checked()
+        get("#pcSource").check()
+        assert "PRIVATE_SOURCE" in get("#pcRows").inner_text()
+        assert get("#pcRows b").count()==0
+        get("#pcLimit").fill("80")
+        assert save("#pcSave")==raw
+        copy=save("#offline")
+        assert b"PRIVATE_SOURCE" not in copy
+        click("#pcUse")
+        expect(get("#check-patch")).to_have_attribute("data-state","review")
+        expect(get("#count")).to_have_text("7")
+        fit(320)
+        seven=summary()
+        assert seven["rows"][:6]==original["rows"]
+        assert seven["counts"]=={"passed":4,"over":2,"review":1,"unset":0,"missing":0}
+        private()
+        assert "PRIVATE_SOURCE" not in page.content()
+        click("#inspectPatch")
+        get("#pcFiles").set_input_files([pair[1]])
+        expect(get("#pcMessage")).to_have_class("error")
+        expect(get("#pcSave")).to_be_disabled()
+        click("#pcBack")
+        assert summary()==seven
+        private()
         assert not problems,problems
         context.close()
         browser.close()
-    print(engine,"OK · imports, thresholds, missing checks, privacy, clipboard, offline app, three exports")
+    print(engine,"OK · patch, handoff, thresholds, privacy, clipboard, offline app, three exports")
 
 
 if __name__=="__main__":

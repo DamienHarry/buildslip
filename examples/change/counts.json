@@ -1,0 +1,12 @@
+{
+  "format": "buildslip-patch/1",
+  "files": 1,
+  "binary": 0,
+  "added": 11,
+  "covered": 7,
+  "missed": 2,
+  "excluded": 0,
+  "unreported": 2,
+  "unmatched": 0,
+  "unmatchedFiles": 0
+}

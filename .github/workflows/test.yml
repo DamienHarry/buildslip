@@ -47,3 +47,17 @@ jobs:
           test "$REVIEW" = 0
           test "$MISSING" = 0
           test "$UNSET" = 0
+      - name: Review added lines and uncertain thresholds
+        id: patch
+        uses: ./
+        with:
+          patch: examples/change/shipping.diff
+          line_report: examples/change/current.json
+          limits: examples/change/limits.json
+      - name: Check the patch needs review
+        env:
+          VERDICT: ${{ steps.patch.outputs.verdict }}
+          REVIEW: ${{ steps.patch.outputs.review }}
+        run: |
+          test "$VERDICT" = review
+          test "$REVIEW" = 1

@@ -1,0 +1,19 @@
+diff --git a/app/delivery.py b/app/delivery.py
+index cb10795..253e5d7 100644
+--- a/app/delivery.py
++++ b/app/delivery.py
+@@ -2,3 +2,13 @@ def fee(weight, express=False, island=False):
+     if weight < 0:
+         raise ValueError("negative weight")
+-    return 4
++    cost = 4
++    if express:
++        cost += 3
++    else:
++        cost += 1
++    if island:
++        cost += 6
++    # Heavy parcels need a second label.
++    if weight > 20:
++        cost += 2
++    return cost

@@ -3,12 +3,18 @@
 const fs=require("node:fs"),path=require("node:path");
 const input=require("./src/input.js"),core=require("./src/core.js"),report=require("./src/report.js");
 const {need,SlipError}=input;
+const patchCover=require("./src/patch/engine.js");
 const help=[
-  "Usage: node buildslip.cjs REPORT.json ... [options]",
+  "Usage: node buildslip.cjs [REPORT.json ...] [options]",
   "",
-  "Read up to six JSON reports. No network, package install or GitHub login.",
+  "Read up to seven JSON reports. No network, package install or GitHub login.",
   "  --limits FILE        Trusted BuildSlip limits, separate from report inputs",
   "  --format TYPE        markdown (default), json, html or limits",
+  "  --patch FILE         Complete unified Git diff (text)",
+  "  --line-report FILE   LCOV, coverage.py JSON or Istanbul coverage-final.json",
+  "  --coverage-root DIR  Strip one exact path prefix in the line report",
+  "  --format patch       Counts only, import into another BuildSlip review",
+  "  --format line-map    Local review with file paths, line numbers and labels",
   "  --zh                 Chinese summary and input diagnostics",
   "  --check              Exit 1 unless every check has a limit and passes",
   "  --help               Show this help",
@@ -18,7 +24,7 @@ const help=[
   "Exit 2 on invalid input. Redirect only to a new output file."
 ].join("\n")+"\n";
 
-function read(file,root,policy){
+function read(file,root,policy,raw=false){
   let fd;
   try{
     let target=file;
@@ -40,44 +46,75 @@ function read(file,root,policy){
       pos+=n;
     }
     need(!fs.readSync(fd,Buffer.alloc(1),0,1,null),"file");
-    return input.parse(data,policy);
+    return raw?data:input.parse(data,policy);
   }catch(e){throw e instanceof SlipError?e:new SlipError("file");}
   finally{if(fd!==undefined)fs.closeSync(fd);}
 }
-function collect(files,config,root){
-  need(files.length||config,"empty");
-  need(files.length<=input.maxFiles,"size");
+function collect(files,config,root,change){
+  need(files.length||config||change,"empty");
+  need(files.length+Number(!!change)<=input.maxFiles,"size");
   const limits=config?core.limits(read(config,root,true)):{};
-  const reports=input.group(files.map(file=>input.project(read(file,root,false))));
-  return {limits,reports,data:core.assess(reports,limits)};
+  const signals=files.map(file=>input.project(read(file,root,false)));
+  let local;
+  if(change){
+    const delta=read(change.patch,root,false,true);
+    const covered=read(change.lineReport,root,false,true);
+    try{local=patchCover.inspect(delta,covered,change.coverageRoot||"");}
+    catch(e){throw e instanceof SlipError?e:new SlipError("patchInput");}
+    signals.push(input.project(local.counts));
+  }
+  const reports=input.group(signals);
+  return {limits,reports,data:core.assess(reports,limits),local};
 }
 function parseArgs(argv){
   const flags=new Set(),files=[];
-  let type="markdown",config,rest=false;
+  let type="markdown",config,rest=false,patch,lineReport,coverageRoot;
   for(let i=0;i<argv.length;i++){
     const arg=argv[i];
     if(!rest&&arg==="--"){rest=true;continue;}
     if(rest||!arg.startsWith("-")){files.push(arg);continue;}
-    if(!["--format","--limits","--zh","--check"].includes(arg)||flags.has(arg))throw Error();
+    if(!["--format","--limits","--zh","--check","--patch","--line-report","--coverage-root"].includes(arg)||flags.has(arg))throw Error();
     flags.add(arg);
-    if(arg==="--limits"||arg==="--format"){
+    if(arg!=="--zh"&&arg!=="--check"){
       const token=argv[++i];
       if(!token||token.startsWith("-"))throw Error();
       if(arg==="--limits")config=token;
+      else if(arg==="--patch")patch=token;
+      else if(arg==="--line-report")lineReport=token;
+      else if(arg==="--coverage-root")coverageRoot=token;
       else type=token;
     }
   }
-  if(!["markdown","html","json","limits"].includes(type)||(!files.length&&!config)||
-    (type==="limits"&&flags.has("--check")))throw Error();
-  return {files,config,type,zh:flags.has("--zh"),check:flags.has("--check")};
+  const standalone=type==="patch"||type==="line-map";
+  if(!!patch!==!!lineReport||(!patch&&coverageRoot)||(!files.length&&!config&&!patch)||
+    (!standalone&&!["markdown","html","json","limits"].includes(type))||
+    (type==="limits"&&flags.has("--check"))||
+    (standalone&&(!patch||config||files.length||flags.has("--check"))))throw Error();
+  const change=patch?{patch,lineReport,coverageRoot}:undefined;
+  return {files,config,type,change,zh:flags.has("--zh"),check:flags.has("--check")};
+}
+function lineMap(local){
+  // Paths and LCOV test names may be referenced by many thousands of rows.
+  // Cap repeated labels before serializing, even when both files are small.
+  let size=0;
+  const rows=[];
+  for(const {name,line,state,labels} of local.rows){
+    size+=name.length;
+    for(const label of labels)size+=label.length;
+    need(size<=8*1024*1024,"mapSize");
+    rows.push({name,line,state,labels});
+  }
+  return {format:"buildslip-local/1",source:local.kind,context:local.context,rows};
 }
 function main(args){
   if(args.length===1&&args[0]==="--help"){process.stdout.write(help);return 0;}
-  const {files,config,type,zh,check}=parseArgs(args);
-  const {limits,reports,data}=collect(files,config);
+  const {files,config,type,zh,check,change}=parseArgs(args);
+  const {limits,reports,data,local}=collect(files,config,undefined,change);
   const r=report.make(zh);
   const json=v=>JSON.stringify(v,null,2)+"\n";
-  const result=type==="json"?json(data):type==="limits"?json(core.exportLimits(core.observed(reports,limits))):
+  const result=type==="patch"?json(local.counts):
+    type==="line-map"?json(lineMap(local)):
+    type==="json"?json(data):type==="limits"?json(core.exportLimits(core.observed(reports,limits))):
     type==="html"?r.html(data):r.markdown(data);
   process.stdout.write(result);
   return check&&data.verdict!=="passed"?1:0;

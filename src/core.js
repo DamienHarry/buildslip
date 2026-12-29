@@ -7,7 +7,8 @@ const BuildSlip=(function(input){
     pixels:{key:"maxChangedPixels",source:"MaskPair",max:8388608},
     rows:{key:"maxChangedRows",source:"RowTrail",max:200000},
     performance:{key:"minPerformance",source:"Lighthouse",min:true,max:100},
-    coverage:{key:"minLineCoverage",source:"Istanbul",min:true,max:100}
+    coverage:{key:"minLineCoverage",source:"Istanbul",min:true,max:100},
+    patch:{key:"minPatchCoverage",source:"BuildSlip",min:true,max:100}
   };
   const kinds=Object.freeze(Object.keys(metrics));
   for(const m of Object.values(metrics))Object.freeze(m);
@@ -49,6 +50,7 @@ const BuildSlip=(function(input){
     const next={...thresholds};
     for(const kind of kinds){
       const r=reports[kind];
+      if(kind==="patch"&&r?.facts.unreported)continue;
       if(r&&r.value!==null&&!r.reasons.length&&!has(next,kind))next[kind]=Math.max(0,r.value);
     }
     return next;
@@ -64,12 +66,20 @@ const BuildSlip=(function(input){
       if(!signal&&limit===null)continue;
       const value=signal?.value??null;
       const minimum=!!metrics[kind].min;
-      const margin=limit===null||value===null?null:Math.round((minimum?value-limit:limit-value)*100)/100;
-      const state=!signal?"missing":signal.reasons.length||value===null?"review":
+      const reasons=signal?.reasons.slice()||[];
+      let margin=limit===null||value===null?null:Math.round((minimum?value-limit:limit-value)*100)/100;
+      if(kind==="patch"&&signal){
+        const {low,high}=signal.facts;
+        if(!reasons.length&&limit!==null&&limit>low&&limit<=high)reasons.push("interval");
+        // For a pass use guaranteed room. For a failure use the best-case
+        // shortfall. Neither a draft nor a positive number resolves a gap.
+        margin=reasons.length||limit===null?null:Math.round(((limit<=low?low:high)-limit)*100)/100;
+      }
+      const state=!signal?"missing":reasons.length||value===null?"review":
         limit===null?"unset":margin<0?"over":"passed";
       counts[state]++;
       rows.push({kind,state,value,rule:minimum?"min":"max",limit,margin,
-        facts:signal?.facts||{},reasons:signal?.reasons||[]});
+        facts:signal?.facts||{},reasons});
     }
     need(rows.length,"empty");
     const verdict=counts.missing||counts.review?"review":counts.over?"over":counts.unset?"unset":"passed";

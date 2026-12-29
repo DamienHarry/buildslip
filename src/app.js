@@ -2,6 +2,7 @@ const $=id=>document.getElementById(id),all=s=>Array.from(document.querySelector
 const core=BuildSlip,src=SlipInput;
 const pristine="<!doctype html>\n"+document.documentElement.outerHTML+"\n";
 const words={
+  inspectPatch:["Patch coverage","新增行覆盖率"],
   headline:["What needs a closer look?","哪些检查需要再看一眼？"],
   example:["Example","示例"],local:["Files stay local","文件仅在本机处理"],
   offline:["Download offline app","下载离线应用"],guide:["Guide","指南"],
@@ -17,8 +18,8 @@ const words={
   copy:["Copy Markdown","复制 Markdown"],copied:["Copied","复制成功"],preview:["Preview & export","预览与导出"],
   safe:["Numbers and fixed labels only. Review before sharing.","只保留数值与固定标签，分享前请复核。"],
   privacy:["No uploads or saved inputs.","不上传或保存输入。"],
-  emptyTitle:["Start a review","开始审查"],emptyBody:["Drop up to six JSON reports at once, or load a limits file first. Each import replaces the previous reports.",
-    "一起拖入最多六份 JSON 报告，也可以先载入规则。每次导入会替换整组报告。"],
+  emptyTitle:["Start a review","开始审查"],emptyBody:["Drop up to seven JSON reports at once, or load a limits file first. Each import replaces the previous reports.",
+    "一起拖入最多七份 JSON 报告，也可以先载入规则。每次导入会替换整组报告。"],
   formats:["Supported reports","支持的格式"],demo:["Load example","载入示例"],clear:["Clear","清空"],close:["Close","关闭"],
   maximum:["Maximum","上限"],minimum:["Minimum","下限"],invalid:["Check the limits","请核对阈值"],
   invalidTip:["Use a whole number from 0 to ","请输入整数，范围为 0 至 "],
@@ -50,6 +51,7 @@ const helpFormats={
   pixels:["MaskPair counts","MaskPair 计数"],
   rows:["RowTrail counts","RowTrail 计数"],
   performance:["Lighthouse JSON report","Lighthouse JSON 报告"],
+  patch:["BuildSlip patch counts from a Git diff and a line report","BuildSlip 根据 Git 差异和逐行报告生成的新增行统计"],
   coverage:["Istanbul / nyc coverage-summary.json","Istanbul / nyc 的 coverage-summary.json"]
 };
 const formulas={
@@ -64,6 +66,8 @@ const formulas={
     "修改、新增和移除的行数之和。主键未解决或表头增删时需核对。"],
   performance:["Performance category score × 100. Check device and network settings across runs.",
     "性能类别分数乘以 100。请核对运行时的设备和网络设置。"],
+  patch:["Measured additions only. Limits use both ends of the range. Unmatched files or binary changes require review.",
+    "显示已计量的新增行。阈值按区间两端判断，文件未匹配或二进制改动需要复核。"],
   coverage:["Covered lines divided by total lines. The percentage is rounded down to two decimals.",
     "已覆盖行数除以总行数，百分数向下取两位小数。"]
 };
@@ -120,7 +124,7 @@ function measurement(kind){
   input.type="text";input.inputMode=field.min?"decimal":"numeric";input.autocomplete="off";
   input.maxLength=15;input.placeholder="—";input.id="input-"+kind;
   input.setAttribute("aria-label",name+" · "+t(field.min?"minimum":"maximum")+
-    (kind==="timing"?" ms":kind==="coverage"?" %":""));
+    (kind==="timing"?" ms":field.min?" %":""));
   input.value=editing[kind]??String(limits[kind]??"");
   input.readOnly=!reports[kind];input.disabled=loading;
   const limit=el("label","limit");
@@ -182,10 +186,10 @@ function refresh(){
   $("getLimits").disabled=loading||!valid||!Object.keys(limits).length;
   $("draft").disabled=disabled||Object.keys(core.observed(reports,values)).length===Object.keys(values).length;
   $("reset").disabled=loading||!changed;
-  $("open").disabled=$("loadLimits").disabled=loading;
+  $("open").disabled=$("loadLimits").disabled=$("inspectPatch").disabled=loading;
   $("clear").disabled=empty&&!loading;
   $("stage").hidden=empty;$("empty").hidden=!empty;
-  $("sample").hidden=!demo;$("example").hidden=demo&&!changed;
+  $("sample").hidden=!demo;$("example").hidden=demo&&!changed&&!reports.patch;
   if(empty){
     data=null;
     for(const id of ["mode","count","verdict","summary","track","items"])$(id).replaceChildren();
@@ -313,6 +317,7 @@ $("getLimits").onclick=()=>save("-limits.json",json(core.exportLimits(limits)));
 $("offline").onclick=()=>save(".html",pristine,"text/html");
 $("lang").onclick=()=>{
   zh=!zh;notice();render();
+  if(!$("patchPage").hidden)patchDesk.translate();
   if(loading)notice(t("loadingLabel"));
 };
 $("example").onclick=loadDemo;
@@ -343,6 +348,7 @@ document.addEventListener("drop",event=>{
   document.body.classList.remove("dropping");
   if(!event.dataTransfer?.files.length)return;
   event.preventDefault();
-  load([...event.dataTransfer.files]);
+  if(!$("patchPage").hidden)patchDesk.load([...event.dataTransfer.files]);
+  else load([...event.dataTransfer.files]);
 });
 loadDemo();

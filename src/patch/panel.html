@@ -1,0 +1,114 @@
+<main class="wrap" id="patchPage" hidden>
+  <div class="pcTop spread">
+    <button class="plain" id="pcBack">← <span data-pc="back"></span></button>
+    <div class="flex">
+      <button class="plain" id="pcDemo" data-pc="demo"></button>
+      <button class="plain" id="pcClear" data-pc="clear"></button>
+    </div>
+  </div>
+  <section class="pcIntro spread">
+    <div>
+      <div class="flex">
+        <h1 id="pcHeading" tabindex="-1" data-pc="title"></h1>
+        <span class="demo" id="pcSample" data-pc="sample"></span>
+      </div>
+      <p data-pc="intro"></p>
+    </div>
+    <div class="flex">
+      <button id="pcOptions" aria-expanded="false" aria-controls="pcRootOptions">
+        <svg aria-hidden="true"><use href="#i-gear"/></svg><span data-pc="paths"></span>
+      </button>
+      <button class="primary" id="pcOpen">
+        <svg aria-hidden="true"><use href="#i-open"/></svg><span data-pc="open"></span>
+      </button>
+      <input id="pcFiles" type="file" hidden multiple accept=".diff,.patch,.info,.lcov,.json">
+    </div>
+  </section>
+  <form id="pcRootOptions" class="panel pcPad" hidden>
+    <label for="pcPrefix" data-pc="prefix"></label>
+    <div class="pcPathRow">
+      <input id="pcPrefix" autocomplete="off" spellcheck="false" placeholder="/home/runner/work/project" maxlength="4096">
+      <button id="pcApplyRoot" type="submit" data-pc="apply"></button>
+    </div>
+    <p data-pc="explainPrefix"></p>
+  </form>
+  <p id="pcMessage" role="status"></p>
+  <div id="pcResult" hidden>
+    <div id="pcHint" class="spread panel pcPad" hidden>
+      <div><b data-pc="possiblePrefix"></b><code id="pcCandidate" dir="ltr"></code></div>
+      <button id="pcTryPrefix" data-pc="tryPrefix"></button>
+    </div>
+    <div class="pcColumns">
+      <section class="pcCard pcPad panel">
+        <div class="spread"><h2 data-pc="changed"></h2><span class="pcBadge" id="pcFormat"></span></div>
+        <div class="pcCounts">
+          <div><b id="pcMeasured"></b><small data-pc="rate"></small></div>
+          <div><b id="pcCovered"></b><small data-pc="covered"></small></div>
+          <div><b id="pcMissed"></b><small data-pc="missed"></small></div>
+          <div><b id="pcUnknown"></b><small data-pc="unknown"></small></div>
+        </div>
+        <p id="pcMath"></p>
+        <div class="spread pcRange">
+          <strong id="pcBand"></strong>
+          <label class="flex" for="pcLimit">
+            <span data-pc="minimum"></span>
+            <input id="pcLimit" type="text" inputmode="decimal" autocomplete="off" maxlength="15" placeholder="—">%
+          </label>
+        </div>
+        <div id="pcTrack" aria-hidden="true">
+          <i id="pcGuaranteed"></i><i id="pcMaybe"></i><i id="pcTick"></i>
+        </div>
+        <div class="spread pcEndpoints" aria-hidden="true"><span>0%</span><span>100%</span></div>
+        <div id="pcRuling" role="status">
+          <b id="pcVerdict"></b>
+          <span id="pcWhy"></span>
+        </div>
+      </section>
+      <section class="pcReceipt pcPad">
+        <div class="spread"><h2 data-pc="labels"></h2><span class="pcBadge" id="pcMethod"></span></div>
+        <p id="pcContext"></p>
+        <div id="pcLabels"></div>
+        <p class="pcHint" data-pc="claim"></p>
+        <div class="flex">
+          <button id="pcExpandLabels" hidden></button>
+          <button id="pcResetLabels" data-pc="clearLabels" hidden></button>
+        </div>
+      </section>
+    </div>
+    <section class="panel pcCode">
+      <div class="spread pcCodeTop">
+        <h2 id="pcHeadingRows" data-pc="lines"></h2>
+        <label class="pcShow"><input type="checkbox" id="pcSource" autocomplete="off"> <span data-pc="source"></span></label>
+      </div>
+      <div class="pcFilters flex" id="pcFilters" role="group" aria-labelledby="pcHeadingRows"></div>
+      <p id="pcMatch" aria-live="polite"></p>
+      <div id="pcRows"></div>
+      <div id="pcPagination" class="pcPage flex">
+        <button id="pcPrev" data-pc="prev"></button>
+        <span id="pcCurrent"></span>
+        <button id="pcNext" data-pc="next"></button>
+      </div>
+    </section>
+    <section class="panel spread pcPad pcExport">
+      <div>
+        <h2 data-pc="share"></h2>
+        <p data-pc="private"></p>
+        <p id="pcTransfer"></p>
+      </div>
+      <div class="flex">
+        <button id="pcSave"><svg aria-hidden="true"><use href="#i-download"/></svg><span data-pc="save"></span></button>
+        <button id="pcUse" class="primary" data-pc="use"></button>
+      </div>
+    </section>
+  </div>
+  <section class="pcGuide panel">
+    <details id="pcHelp">
+      <summary data-pc="help"></summary>
+      <p data-pc="how"></p>
+      <pre tabindex="0">git diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- src/ &gt; change.diff</pre>
+      <p data-pc="same"></p>
+      <p data-pc="calculation"></p>
+      <p data-pc="data"></p>
+    </details>
+  </section>
+</main>

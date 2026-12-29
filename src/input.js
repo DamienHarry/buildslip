@@ -2,9 +2,11 @@
 "use strict";
 const SlipInput=(()=>{
   const maxBytes=12*1024*1024;
-  const maxFiles=6;
+  const maxFiles=7;
   const messages={
-    size:["Use up to six reports, 12 MiB each. A limits file may be up to 64 KiB.","最多六份报告，每份不超过 12 MiB。规则文件上限 64 KiB。"],
+    size:["Use up to seven reports, 12 MiB each. A limits file may be up to 64 KiB.","最多七份报告，每份不超过 12 MiB。规则文件上限 64 KiB。"],
+    mapSize:["Local line map is too large. Export patch counts instead.","本地逐行明细过大，请改用新增行统计。"],
+    patchInput:["Check the unified Git patch, coverage report and path prefix.","请核对 Git 差异、覆盖率报告和路径前缀。"],
     file:["Choose readable local files.","请选择可读的本地文件。"],
     json:["Choose a valid UTF-8 JSON file.","请选择有效的 UTF-8 JSON 文件。"],
     depth:["This JSON exceeds the nesting or field limit.","JSON 超过嵌套或字段数量限制。"],
@@ -167,6 +169,30 @@ const SlipInput=(()=>{
     if(lines.skipped)reasons.push("skippedLines");
     return {kind:"coverage",value,facts:{covered:lines.covered,total:lines.total},reasons};
   }
+  function patch(v){
+    const fields="files binary added covered missed excluded unreported unmatched unmatchedFiles";
+    need(integers(v,fields,100000)&&Object.keys(v).length===10&&
+      v.binary<=10000&&v.files<=10000&&v.files<=v.added&&
+      (!!v.files===!!v.added)&&v.unmatchedFiles<=v.files&&v.unmatchedFiles<=v.unmatched&&
+      (!!v.unmatchedFiles===!!v.unmatched)&&
+      v.added===v.covered+v.missed+v.excluded+v.unreported+v.unmatched);
+    const mapped=v.added-v.unmatched,matched=v.files-v.unmatchedFiles;
+    need(matched<=mapped&&!!mapped===!!matched);
+    const measured=v.covered+v.missed;
+    const possible=measured+v.unreported+v.unmatched;
+    const pct=(hits,total)=>total?Math.floor(hits*10000/total)/100:null;
+    // All unreported lines missed, or all hit. If a line is non-executable,
+    // removing it puts the result between these extrema.
+    const low=pct(v.covered,possible),high=pct(possible-v.missed,possible);
+    const facts={};
+    for(const k of fields.split(" "))facts[k]=v[k];
+    facts.low=low;facts.high=high;
+    const reasons=[];
+    if(!measured)reasons.push("noPatch");
+    if(v.binary)reasons.push("binaryPatch");
+    if(v.unmatchedFiles)reasons.push("fileGap");
+    return {kind:"patch",value:pct(v.covered,measured),facts,reasons};
+  }
   function project(v){
     need(object(v),"unknown");
     if(has(v,"format")){
@@ -175,6 +201,7 @@ const SlipInput=(()=>{
         case "har-silhouette-compare/1":return timing(v);
         case "maskpair-counts/1":return pixels(v);
         case "rowtrail-counts/1":return rows(v);
+        case "buildslip-patch/1":return patch(v);
         case "buildslip-limits/1":throw new SlipError("separate");
         default:throw new SlipError("unknown");
       }

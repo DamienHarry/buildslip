@@ -7,9 +7,12 @@ function main(env){
   const {GITHUB_WORKSPACE:root,GITHUB_OUTPUT:output,GITHUB_STEP_SUMMARY:summary,
     INPUT_REPORTS:files="",INPUT_LIMITS:config="",INPUT_CHECK:check="false",INPUT_LANGUAGE:lang="en"}=env;
   const paths=files.split(/\r?\n/).map(path=>path.trim()).filter(Boolean);
-  if(!root||!summary||!output||!paths.length||!["true","false"].includes(check)||
+  const patch=(env.INPUT_PATCH||"").trim(),lineReport=(env.INPUT_LINE_REPORT||"").trim();
+  const coverageRoot=(env.INPUT_COVERAGE_ROOT||"").trim();
+  if(!!patch!==!!lineReport||(!patch&&coverageRoot)||!root||!summary||!output||
+    (!paths.length&&!patch)||!["true","false"].includes(check)||
     !["en","zh-CN"].includes(lang)||(check==="true"&&!config.trim()))throw Error();
-  const {data}=collect(paths,config.trim(),root);
+  const {data}=collect(paths,config.trim(),root,patch?{patch,lineReport,coverageRoot}:undefined);
   const r=report.make(lang==="zh-CN");
   fs.appendFileSync(summary,r.markdown(data)+"\n","utf8");
   const fields={verdict:data.verdict,...data.counts};

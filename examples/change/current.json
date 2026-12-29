@@ -1,0 +1,143 @@
+{
+  "meta": {
+    "format": 3,
+    "version": "7.18.1",
+    "branch_coverage": true,
+    "show_contexts": true
+  },
+  "files": {
+    "app/delivery.py": {
+      "executed_lines": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        8,
+        9,
+        12,
+        14
+      ],
+      "summary": {
+        "covered_lines": 10,
+        "num_statements": 12,
+        "percent_covered": 80.0,
+        "percent_covered_display": "80",
+        "missing_lines": 2,
+        "excluded_lines": 0,
+        "percent_statements_covered": 83.33333333333333,
+        "percent_statements_covered_display": "83",
+        "num_branches": 8,
+        "num_partial_branches": 2,
+        "covered_branches": 6,
+        "missing_branches": 2,
+        "percent_branches_covered": 75.0,
+        "percent_branches_covered_display": "75"
+      },
+      "missing_lines": [
+        10,
+        13
+      ],
+      "excluded_lines": [],
+      "contexts": {
+        "1": [
+          ""
+        ],
+        "2": [
+          "tests/test_fee.py::test_economy|run",
+          "tests/test_fee.py::test_express|run",
+          "tests/test_fee.py::test_express_edge|run",
+          "tests/test_fee.py::test_negative|run"
+        ],
+        "4": [
+          "tests/test_fee.py::test_economy|run",
+          "tests/test_fee.py::test_express|run",
+          "tests/test_fee.py::test_express_edge|run"
+        ],
+        "5": [
+          "tests/test_fee.py::test_economy|run",
+          "tests/test_fee.py::test_express|run",
+          "tests/test_fee.py::test_express_edge|run"
+        ],
+        "8": [
+          "tests/test_fee.py::test_economy|run"
+        ],
+        "9": [
+          "tests/test_fee.py::test_economy|run",
+          "tests/test_fee.py::test_express|run",
+          "tests/test_fee.py::test_express_edge|run"
+        ],
+        "12": [
+          "tests/test_fee.py::test_economy|run",
+          "tests/test_fee.py::test_express|run",
+          "tests/test_fee.py::test_express_edge|run"
+        ],
+        "14": [
+          "tests/test_fee.py::test_economy|run",
+          "tests/test_fee.py::test_express|run",
+          "tests/test_fee.py::test_express_edge|run"
+        ],
+        "6": [
+          "tests/test_fee.py::test_express|run",
+          "tests/test_fee.py::test_express_edge|run"
+        ],
+        "3": [
+          "tests/test_fee.py::test_negative|run"
+        ]
+      },
+      "executed_branches": [
+        [
+          2,
+          3
+        ],
+        [
+          2,
+          4
+        ],
+        [
+          5,
+          6
+        ],
+        [
+          5,
+          8
+        ],
+        [
+          9,
+          12
+        ],
+        [
+          12,
+          14
+        ]
+      ],
+      "missing_branches": [
+        [
+          9,
+          10
+        ],
+        [
+          12,
+          13
+        ]
+      ]
+    }
+  },
+  "totals": {
+    "covered_lines": 10,
+    "num_statements": 12,
+    "percent_covered": 80.0,
+    "percent_covered_display": "80",
+    "missing_lines": 2,
+    "excluded_lines": 0,
+    "percent_statements_covered": 83.33333333333333,
+    "percent_statements_covered_display": "83",
+    "num_branches": 8,
+    "num_partial_branches": 2,
+    "covered_branches": 6,
+    "missing_branches": 2,
+    "percent_branches_covered": 75.0,
+    "percent_branches_covered_display": "75"
+  }
+}

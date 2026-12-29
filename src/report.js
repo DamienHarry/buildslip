@@ -8,6 +8,11 @@ const SlipReport=(function(core){
     rows:["Changed rows","变化行数"],
     performance:["Performance","性能评分"],
     coverage:["Line coverage","行覆盖率"],
+    patch:["Patch coverage","新增行覆盖率"],
+    interval:["Unlisted lines could change the verdict.","未列出的行可能改变结论。"],
+    noPatch:["No measured added lines.","没有可计量的新增行。"],
+    binaryPatch:["Binary changes need a separate review.","二进制文件改动需要独立复核。"],
+    fileGap:["A changed file is missing from the coverage report.","覆盖率报告没有列出部分改动文件。"],
     passed:["Within limit","达标"],over:["Outside limit","未达标"],
     missing:["Missing report","缺报告"],unset:["No limit","未设阈值"],review:["Needs review","需核对"],
     status:["Result","结果"],metric:["Check","检查项"],reading:["Observed","实测值"],
@@ -38,11 +43,11 @@ const SlipReport=(function(core){
     const fmt=n=>n.toLocaleString(zh?"zh-CN":"en-US",{maximumFractionDigits:2});
     const signed=n=>(n>0?"+":"")+fmt(n);
     const measure=(key,n,sign=false)=>n===null?"—":(sign?signed(n):fmt(n))+
-      (key==="coverage"?"%":key==="timing"?" ms":"");
+      (key==="coverage"||key==="patch"?"%":key==="timing"?" ms":"");
     const observed=row=>measure(row.kind,row.value,row.kind==="timing");
     const rule=row=>row.limit===null?"—":(row.rule==="min"?"≥ ":"≤ ")+measure(row.kind,row.limit);
     const delta=row=>row.margin===null?"—":signed(row.margin)+
-      (row.kind==="coverage"?(zh?" 个百分点":" pp"):row.kind==="timing"?" ms":"");
+      (row.kind==="coverage"||row.kind==="patch"?(zh?" 个百分点":" pp"):row.kind==="timing"?" ms":"");
     const title=data=>t(data.verdict+"Title");
     const breakdown=data=>statuses.filter(st=>data.counts[st]).map(st=>t(st)+" "+fmt(data.counts[st])).join(" · ");
     const metric=row=>t(row.kind==="tests"&&row.facts?.junitBefore?"junit":row.kind);
@@ -59,6 +64,13 @@ const SlipReport=(function(core){
         case "rows":return zh?fmt(f.changed)+" 行修改，"+fmt(f.added)+" 行新增，"+fmt(f.removed)+" 行删除":
           fmt(f.changed)+" edited, "+fmt(f.added)+" added, "+fmt(f.removed)+" removed";
         case "performance":return zh?"Lighthouse 性能类别，满分 100":"Lighthouse performance out of 100";
+        case "patch":{
+          const band=f.low===null||f.high===f.low?"":(zh?"，可能范围 ":", range ")+fmt(f.low)+"–"+fmt(f.high)+"%";
+          return (zh?fmt(f.added)+" 行新增，"+fmt(f.covered)+" 行覆盖，"+fmt(f.missed)+" 行未覆盖，"+
+            fmt(f.unreported)+" 行未列出，"+fmt(f.unmatched)+" 行文件未匹配，"+fmt(f.excluded)+" 行排除":
+            fmt(f.added)+" added, "+fmt(f.covered)+" covered, "+fmt(f.missed)+" missed, "+
+            fmt(f.unreported)+" unlisted, "+fmt(f.unmatched)+" unmatched, "+fmt(f.excluded)+" excluded")+band;
+        }
         case "coverage":return zh?fmt(f.total)+" 行中覆盖了 "+fmt(f.covered)+" 行":
           fmt(f.covered)+" of "+fmt(f.total)+" lines covered";
       }
@@ -66,7 +78,7 @@ const SlipReport=(function(core){
     function explanation(row){
       const notes=[facts(row),...row.reasons.map(t)];
       const f=row.facts;
-      if(f.junitBefore||f.possibleMoves)notes[0]+=zh?"。":".";
+      if(f.junitBefore||f.possibleMoves||row.kind==="patch"&&row.reasons.length)notes[0]+=zh?"。":".";
       if(f.junitBefore){
         notes.push((zh?"JUnit XML 文件数 ":"JUnit XML files ")+fmt(f.junitBefore)+" → "+fmt(f.junitCurrent)+
           (zh?"，报告可能省略重试。":". Retries may be omitted."));
