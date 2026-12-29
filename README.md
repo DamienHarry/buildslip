@@ -61,7 +61,7 @@ Place both reports and a **trusted** limits file in the runner workspace first. 
 ```yaml
 - name: Summarize build checks
   id: summary
-  uses: DamienHarry/buildslip@feb84ff75562e085dd2a2c4bea805569b23b8894
+  uses: DamienHarry/buildslip@508fb7f5ce767d3283fbd404070e9be5b84c2076
   with:
     reports: |
       reports/lighthouse.json
