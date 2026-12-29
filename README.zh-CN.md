@@ -19,14 +19,12 @@
 
 余量为正表示还有空间，为负表示距离达标还差多少。上限和下限的计算方向相反。阈值留空时不会判为达标。
 
-| JSON 来源 | 实测值 | 规则字段 | 示例 |
-| --- | --- | --- | --- |
-| [Lighthouse](https://github.com/GoogleChrome/lighthouse) 报告 | 性能类别得分乘以 100 | `minPerformance` | [93 分](./examples/lighthouse.json) |
-| [Istanbul / nyc](https://github.com/istanbuljs/nyc) 的 `coverage-summary.json` | 已覆盖行数除以总行数 | `minLineCoverage` | [300 行覆盖 280 行](./examples/coverage.json) |
-| [SuiteDelta](https://github.com/DamienHarry/suite-delta) 汇总 | 原先稳定通过、现在变化或消失的测试 | `maxLostTests` | [4 项](./examples/tests.json) |
-| [HAR Silhouette](https://github.com/DamienHarry/har-silhouette) 对比 JSON | 本次总跨度减去基准总跨度 | `maxSpanIncreaseMs` | [增加 430 毫秒](./examples/timing.json) |
-| [MaskPair](https://github.com/DamienHarry/maskpair) 计数 | 两张图未遮挡区域内的差异像素数 | `maxChangedPixels` | [540 像素](./examples/pixels.json) |
-| [RowTrail](https://github.com/DamienHarry/rowtrail) 计数 | 修改、新增、删除的行数之和 | `maxChangedRows` | [7 行](./examples/rows.json) |
+- [Lighthouse](https://github.com/GoogleChrome/lighthouse) 性能得分乘以 100 后与 `minPerformance` 比较。[示例为 93 分](./examples/lighthouse.json)。
+- [Istanbul / nyc](https://github.com/istanbuljs/nyc) 的 `coverage-summary.json` 记录已覆盖行数与总行数。用 `minLineCoverage` 检查覆盖百分比。[示例覆盖 300 行中的 280 行](./examples/coverage.json)。
+- [SuiteDelta](https://github.com/DamienHarry/suite-delta) 统计原本稳定通过、现在发生变化或消失的测试。[示例有 4 项](./examples/tests.json)，上限为 `maxLostTests`。
+- [HAR Silhouette](https://github.com/DamienHarry/har-silhouette) 对比两次请求总跨度。[示例增加 430 毫秒](./examples/timing.json)，增加上限为 `maxSpanIncreaseMs`。
+- [MaskPair](https://github.com/DamienHarry/maskpair) 只统计未遮挡区域内的变化。[示例有 540 个像素变化](./examples/pixels.json)，上限为 `maxChangedPixels`。
+- [RowTrail](https://github.com/DamienHarry/rowtrail) 合计修改、新增及删除的行数。[示例共 7 行](./examples/rows.json)，上限为 `maxChangedRows`。
 
 每个来源限一份 JSON，每份不超过 12 MiB。后四项使用对应工具的汇总导出。请在原工具处理原始 HAR、截图、表格和 Playwright 执行记录。Istanbul 使用 `json-summary` 报告器，Lighthouse 选择 JSON 输出。
 

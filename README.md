@@ -19,14 +19,12 @@ You can use Lighthouse or Istanbul by itself. Each JSON report contributes one c
 
 A positive margin means room to spare. A negative one is the distance to the limit. The direction depends on the check. A blank threshold stays unrated.
 
-| Input JSON | Measurement | Limits key | Example |
-| --- | --- | --- | --- |
-| [Lighthouse](https://github.com/GoogleChrome/lighthouse) report | Performance score × 100 | `minPerformance` | [93 points](./examples/lighthouse.json) |
-| [Istanbul / nyc](https://github.com/istanbuljs/nyc) `coverage-summary.json` | Covered lines / total lines | `minLineCoverage` | [280 of 300](./examples/coverage.json) |
-| [SuiteDelta](https://github.com/DamienHarry/suite-delta) summary | Previously clean tests that changed or disappeared | `maxLostTests` | [4 tests](./examples/tests.json) |
-| [HAR Silhouette](https://github.com/DamienHarry/har-silhouette) comparison | Current request span minus baseline span | `maxSpanIncreaseMs` | [+430 ms](./examples/timing.json) |
-| [MaskPair](https://github.com/DamienHarry/maskpair) counts | Changed visible pixels after masking | `maxChangedPixels` | [540 pixels](./examples/pixels.json) |
-| [RowTrail](https://github.com/DamienHarry/rowtrail) counts | Edited + added + removed rows | `maxChangedRows` | [7 rows](./examples/rows.json) |
+- BuildSlip multiplies the [Lighthouse](https://github.com/GoogleChrome/lighthouse) performance score by 100. Compare the [93-point example](./examples/lighthouse.json) against `minPerformance`.
+- [Istanbul / nyc](https://github.com/istanbuljs/nyc) supplies covered and total lines in `coverage-summary.json`. Compare [280 of 300 lines](./examples/coverage.json) against `minLineCoverage` as a percentage.
+- [SuiteDelta](https://github.com/DamienHarry/suite-delta) counts previously clean tests that changed or disappeared. Set `maxLostTests` and try the [four lost checks](./examples/tests.json).
+- [HAR Silhouette](https://github.com/DamienHarry/har-silhouette) measures the change in request span. Set `maxSpanIncreaseMs` and try the [430 ms increase](./examples/timing.json).
+- [MaskPair](https://github.com/DamienHarry/maskpair) counts changed pixels outside masked regions. Set `maxChangedPixels` and try the [540-pixel change](./examples/pixels.json).
+- [RowTrail](https://github.com/DamienHarry/rowtrail) adds edited, added and removed rows. Set `maxChangedRows` and try the [seven changed rows](./examples/rows.json).
 
 Use a single JSON report for each kind, up to 12 MiB each. For the last four formats use the named aggregate export. Raw HARs, screenshots, CSVs, execution traces and Playwright reporter files belong in the respective source tools. For Istanbul, select the `json-summary` reporter. For Lighthouse, select JSON output.
 
