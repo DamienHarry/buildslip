@@ -24,6 +24,29 @@ test("six independent sources produce four passes and two failures, with shortfa
   a.match(render.make(true).markdown(data),/可见像素变化/);
   a.match(render.make(true).html(data),/达标 4 · 未达标 2/);
 });
+test("compact Markdown keeps every check, status, measurement and caveat in two columns",()=>{
+  const data=core.assess(all(),conf());
+  const states=[data,core.assess({},conf()),core.assess(all(),{})];
+  for(const zh of [false,true]){
+    const r=render.make(zh);
+    const file=path.join(__dirname,"docs",zh?"sample.zh-CN.md":"sample.md");
+    a.equal(r.markdown(data),fs.readFileSync(file,"utf8").replaceAll("\r\n","\n"));
+    for(const summary of states){
+      const body=r.markdown(summary);
+      const rows=body.split("\n").filter(row=>row.startsWith("|"));
+      a.equal(rows.length,summary.rows.length+2);
+      a.equal(rows[0],"| "+r.t("metric")+" | "+[r.t("reading"),r.t("limit"),r.t("margin")].join(" · ")+" |");
+      a.equal(rows[1],"| --- | --- |");
+      for(const [i,s] of summary.rows.entries()){
+        const row=rows[i+2].split("|");
+        a.equal(row.length,4);
+        a.equal(row[1].trim(),r.metric(s)+"<br>**"+r.t(s.state)+"**");
+        a.equal(row[2].trim(),"**"+r.observed(s)+"** · "+r.rule(s)+" · "+r.delta(s)+"<br>"+r.explanation(s));
+      }
+      a.ok(body.includes(r.t("caveat"))&&body.includes(r.t("calendar")));
+    }
+  }
+});
 test("no reports cannot look like a pass even with no configured limits",()=>{
   invalid(()=>core.assess({},{}),"empty");
   const empty=core.assess({},conf());

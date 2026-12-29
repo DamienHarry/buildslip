@@ -91,8 +91,16 @@ const SlipReport=(function(core){
     const cells=row=>[metric(row),observed(row),rule(row),delta(row),t(row.state),explanation(row)];
     function markdown(data){
       const table=row=>"| "+row.join(" | ")+" |";
+      // GitHub job summaries and PR comments share a narrow viewport.
+      // Pair the verdict with its check, then keep all three numbers together.
+      const titles=[t("metric"),[t("reading"),t("limit"),t("margin")].join(" · ")];
+      const rows=data.rows.map(row=>{
+        const [name,value,limit,margin,state,context]=cells(row);
+        return table([name+"<br>**"+state+"**",
+          "**"+value+"** · "+limit+" · "+margin+"<br>"+context]);
+      });
       return ["## BuildSlip · "+title(data),"","**"+breakdown(data)+"**","",
-        table(headers),"| --- | ---: | ---: | ---: | --- | --- |",...data.rows.map(row=>table(cells(row))),
+        table(titles),"| --- | --- |",...rows,
         "",t("caveat"),"",t("calendar"),""].join("\n");
     }
     function html(data){
