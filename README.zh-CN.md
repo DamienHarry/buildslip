@@ -2,7 +2,7 @@
 
 **把多份构建报告整理成一张可以贴进 Pull Request 的检查表。** 既能设置阈值，也能发现本次漏交的检查。汇总中省略文件名、网址、源码和日志。
 
-[试用六份报告](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [检查新增行](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [English](./README.md) · [单文件离线版](./index.html) · [GitHub Action](#github-action) · [示例 Markdown](./docs/sample.zh-CN.md)
+[试用六份报告](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [总数不变的 npm 更新](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm-zh) · [检查新增行](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [English](./README.md) · [单文件离线版](./index.html) · [GitHub Action](#github-action) · [示例 Markdown](./docs/sample.zh-CN.md)
 
 [![BuildSlip 汇总六项检查，四项达标，两项未达标。请求总跨度超过阈值 180 毫秒。](./docs/zh-CN.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/)
 
@@ -25,8 +25,23 @@
 - [HAR Silhouette](https://github.com/DamienHarry/har-silhouette) 对比两次请求总跨度。[示例增加 430 毫秒](./examples/timing.json)，增加上限为 `maxSpanIncreaseMs`。
 - [MaskPair](https://github.com/DamienHarry/maskpair) 只统计未遮挡区域内的变化。[示例有 540 个像素变化](./examples/pixels.json)，上限为 `maxChangedPixels`。
 - [RowTrail](https://github.com/DamienHarry/rowtrail) 合计修改、新增及删除的行数。[示例共 7 行](./examples/rows.json)，上限为 `maxChangedRows`。
+- [OmitMap](https://github.com/DamienHarry/omitmap) 统计新进入范围的 npm 安装位置。用 `maxNpmArrivals` 限制进入数，即使总数没变也能识别替换。
 
-每个来源限一份 JSON，每份不超过 12 MiB。后四项使用对应工具的汇总导出。请在原工具处理原始 HAR、截图、表格和 Playwright 执行记录。Istanbul 使用 `json-summary` 报告器，Lighthouse 选择 JSON 输出。
+含新增行覆盖率在内，最多同时检查八种报告。每种限一份 JSON，每份不超过 12 MiB。后五项使用对应工具的汇总导出。请在原工具处理原始 HAR、截图、表格和 Playwright 执行记录。Istanbul 使用 `json-summary` 报告器，Lighthouse 选择 JSON 输出。
+
+## 两次都装了 19 个包，哪里变了？
+
+[![17 个位置一直可达，2 个从开发范围转入，2 个离开，总数仍是 19。](./docs/npm-zh.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm-zh)
+
+[打开示例](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm-zh)，也可以在页面底部点「试用 npm 示例」。[印刷工作室](https://damienharry.github.io/DamienHarry/demos/omitmap/#swap-zh)把 SVG 导出模块和编码模块移到开发范围，把预览工具及其窗口模块移入常规依赖。**17 个保留、2 个离开、2 个进入**，净增为零。将进入数上限从 0 改为 2 即可达标。
+
+```sh
+node buildslip.cjs examples/npm.json --limits examples/npm-limits.json --check
+```
+
+使用自己的项目时，在 OmitMap 中同时打开新旧锁文件，在「仅保存统计」中导出 JSON。命令行可用 `node omitmap.cjs current.json --before previous.json --format json`，不要加 `--details`。请使用默认根项目范围，选择所有平台，排除开发依赖，包含可选依赖和必需同级依赖。更改范围或缺少旧版时，检查会提示复核。移动到新目录算一次进入，同一位置只变更版本不计入。
+
+模拟移除不会降低实际进入数。报告自带上限也不会覆盖 BuildSlip 单独载入的规则。可参考[八项规则](./examples/all-limits.json)和[测试工作流](./.github/workflows/test.yml)，一次检查首页的六项报告、新增行覆盖率和 npm 安装变化。
 
 ## 四个测试全部通过，哪两笔运费没有测到？
 
@@ -130,4 +145,4 @@ node buildslip.cjs examples/tests.json examples/timing.json examples/pixels.json
 - 性能和行覆盖率向下保留两位小数。行覆盖率根据 `total.lines.covered` 和 `total.lines.total` 重算。请继续保留项目自身的测试、无障碍和安全检查。
 - 工具不保存输入、不接入访问统计。在线版由 GitHub Pages 提供，处理敏感数据时可提前下载后断网使用。汇总使用固定标签、数值和状态。数量和时间分布本身仍可能敏感，请复核后再分享。
 
-[样例](./examples/)均为虚构数据。四份对比结果来自对应工具的自带样例，另外两份为精简的虚构输入。[开发与联测](./CONTRIBUTING.md) · [MIT 许可](./LICENSE)
+[样例](./examples/)均为虚构数据。五份跨项目对比结果来自对应工具的自带样例。性能和覆盖率报告也使用虚构数据。[开发与联测](./CONTRIBUTING.md) · [MIT 许可](./LICENSE)

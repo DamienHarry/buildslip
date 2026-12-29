@@ -2,6 +2,10 @@ const $=id=>document.getElementById(id),all=s=>Array.from(document.querySelector
 const core=BuildSlip,src=SlipInput;
 const pristine="<!doctype html>\n"+document.documentElement.outerHTML+"\n";
 const words={
+  tryNpm:["Try the npm example","试用 npm 示例"],
+  npmHeading:["How did 19 stay 19?","为什么总数还是 19？"],
+  npmSub:["Two arrived from dev. Two left. Net growth was zero.",
+    "两个包离开，另两个从开发范围转入。净增长为零。"],
   inspectPatch:["Patch coverage","新增行覆盖率"],
   headline:["What needs a closer look?","哪些检查需要再看一眼？"],
   example:["Example","示例"],local:["Files stay local","文件仅在本机处理"],
@@ -18,8 +22,8 @@ const words={
   copy:["Copy Markdown","复制 Markdown"],copied:["Copied","复制成功"],preview:["Preview & export","预览与导出"],
   safe:["Numbers and fixed labels only. Review before sharing.","只保留数值与固定标签，分享前请复核。"],
   privacy:["No uploads or saved inputs.","不上传或保存输入。"],
-  emptyTitle:["Start a review","开始审查"],emptyBody:["Drop up to seven JSON reports at once, or load a limits file first. Each import replaces the previous reports.",
-    "一起拖入最多七份 JSON 报告，也可以先载入规则。每次导入会替换整组报告。"],
+  emptyTitle:["Start a review","开始审查"],emptyBody:["Drop up to eight JSON reports at once, or load a limits file first. Each import replaces the previous reports.",
+    "一起拖入最多八份 JSON 报告，也可以先载入规则。每次导入会替换整组报告。"],
   formats:["Supported reports","支持的格式"],demo:["Load example","载入示例"],clear:["Clear","清空"],close:["Close","关闭"],
   maximum:["Maximum","上限"],minimum:["Minimum","下限"],invalid:["Check the limits","请核对阈值"],
   invalidTip:["Use a whole number from 0 to ","请输入整数，范围为 0 至 "],
@@ -46,6 +50,7 @@ const words={
   exampleMode:["Sample limits","示例规则"],sourceGuide:["Report formats","报告格式"]
 };
 const helpFormats={
+  npm:["OmitMap counts from two locks using the default scope","OmitMap 默认范围下的双锁文件统计"],
   tests:["SuiteDelta summary","SuiteDelta 汇总"],
   timing:["HAR Silhouette comparison JSON","HAR Silhouette 两次对比 JSON"],
   pixels:["MaskPair counts","MaskPair 计数"],
@@ -55,6 +60,8 @@ const helpFormats={
   coverage:["Istanbul / nyc coverage-summary.json","Istanbul / nyc 的 coverage-summary.json"]
 };
 const formulas={
+  npm:["Every newly reachable directory counts once. A move adds an arrival. A version change at the same location does not. Simulated removals do not lower the reading.",
+    "每个新进入范围的目录记一次。移动位置计作一次进入，原位置只升级版本不计入。模拟移除不会降低实测值。"],
   junit:["Previously reported passes that changed or disappeared. Check your reporter and filters before raising the limit.","统计原本通过、现在变化或消失的检查。请在调高阈值前核对报告器和筛选条件。"],
   tests:["Clean tests that changed or went missing. A project change or unexpected result needs review.",
     "计入不再稳定通过或消失的检查。项目集合变化或意外结果需单独核对。"],
@@ -71,7 +78,7 @@ const formulas={
   coverage:["Covered lines divided by total lines. The percentage is rounded down to two decimals.",
     "已覆盖行数除以总行数，百分数向下取两位小数。"]
 };
-let zh=/^zh/i.test(navigator.language),r=SlipReport.make(zh);
+let zh=location.hash==="#npm-zh"||/^zh/i.test(navigator.language),r=SlipReport.make(zh);
 const t=k=>words[k]?words[k][+zh]:r.t(k);
 let reports={},limits={},saved={},editing={},demo=false,changed=false,data=null,loading=false;
 let generation=0,revision=0,copyReset;
@@ -101,6 +108,10 @@ function translate(){
   for(const node of all("[data-t]"))node.textContent=t(node.dataset.t);
   for(const node of all("[data-aria]")){
     node.title=t(node.dataset.aria);node.setAttribute("aria-label",node.title);
+  }
+  if(demo&&reports.npm){
+    document.querySelector('[data-t=headline]').textContent=t("npmHeading");
+    document.querySelector('[data-t=sub]').textContent=t("npmSub");
   }
   $("draft").title=t("draftTip");
 }
@@ -161,6 +172,36 @@ function parseSettings(){
   }
   return {values,invalid};
 }
+function npmGraph(f){
+  const chart=el("div","npmGraph");
+  const span=Math.max(1,f.baseline,f.current),same=f.baseline-f.left;
+  const header=el("div","spread");
+  header.append(el("strong",null,(zh?"始终可达 ":"Still reachable ")+r.fmt(same)),
+    el("strong",null,(zh?"净增长 ":"Net change ")+r.signed(f.current-f.baseline)));
+  chart.append(header);
+  for(const [before,value,diff] of [[true,f.baseline,f.left],[false,f.current,f.entered]]){
+    const row=el("div","npmLedger");
+    const title=el("span",null,(before?(zh?"旧版 ":"Before "):(zh?"新版 ":"After "))+r.fmt(value));
+    const track=el("div","npmTrack");
+    track.setAttribute("aria-hidden","true");
+    // Keep the same denominator on both sides, including net decreases.
+    const add=(n,cls)=>{
+      if(!n)return;
+      const cell=el("span",cls);
+      cell.style.width=String(n/span*100)+"%";
+      track.append(cell);
+    };
+    const change=before?"departing":"arriving";
+    if(span<=40){
+      for(let i=0;i<value;i++)add(1,i<same?"common":change);
+    }else{
+      add(same,"common");add(diff,change);
+    }
+    const label=before?(zh?"离开 ":"Out "):(zh?"进入 ":"In ");
+    row.append(title,track,el("b",change,label+r.fmt(diff)));chart.append(row);
+  }
+  return chart;
+}
 function updateCard(row,invalid){
   const panel=$("check-"+row.kind);
   const state=invalid?"invalid":row.state;
@@ -169,7 +210,10 @@ function updateCard(row,invalid){
   panel.querySelector(".result").textContent=t(state==="invalid"?"unrated":state);
   const tip=$("tip-"+row.kind);
   tip.replaceChildren(el("b",null,r.explanation(row)),el("p",null,formulas[row.facts.junitBefore?"junit":row.kind][+zh]));
-  if(row.reasons.length&&tip.hidden&&!tip.dataset.seen){
+  if(row.kind==="npm"&&row.facts.baseline!==undefined){
+    tip.prepend(npmGraph(row.facts));
+  }
+  if((row.reasons.length||row.kind==="npm"&&demo)&&tip.hidden&&!tip.dataset.seen){
     tip.dataset.seen="1";tip.hidden=false;
     panel.querySelector(".more").setAttribute("aria-expanded","true");
   }
@@ -189,7 +233,8 @@ function refresh(){
   $("open").disabled=$("loadLimits").disabled=$("inspectPatch").disabled=loading;
   $("clear").disabled=empty&&!loading;
   $("stage").hidden=empty;$("empty").hidden=!empty;
-  $("sample").hidden=!demo;$("example").hidden=demo&&!changed&&!reports.patch;
+  $("sample").hidden=!demo;$("example").hidden=demo&&!changed&&!reports.patch&&!reports.npm;
+  $("tryNpm").hidden=loading||!!reports.npm||!demo&&!empty;
   if(empty){
     data=null;
     for(const id of ["mode","count","verdict","summary","track","items"])$(id).replaceChildren();
@@ -232,6 +277,10 @@ function loadDemo(){
   setRun(src.group(sample.files.map(src.project)),core.limits(sample.limits),true);
 }
 
+function loadNpmDemo(){
+  generation++;
+  setRun(src.group([src.project(npmSample.report)]),core.limits(npmSample.limits),true);
+}
 async function load(files,policy=false){
   if(!files.length||$("modal").open)return;
   const ticket=++generation;
@@ -321,6 +370,11 @@ $("lang").onclick=()=>{
   if(loading)notice(t("loadingLabel"));
 };
 $("example").onclick=loadDemo;
+$("tryNpm").onclick=()=>{
+  if(loading||(!demo&&(Object.keys(reports).length||Object.keys(limits).length)))return;
+  loadNpmDemo();
+  const label=$("check-npm").querySelector(".more");label.focus();label.scrollIntoView({block:"center"});
+};
 $("guide").onclick=$("formats").onclick=guide;
 $("clear").onclick=()=>{generation++;setRun({},{});};
 $("draft").onclick=()=>{
@@ -351,4 +405,4 @@ document.addEventListener("drop",event=>{
   if(!$("patchPage").hidden)patchDesk.load([...event.dataTransfer.files]);
   else load([...event.dataTransfer.files]);
 });
-loadDemo();
+if(["#npm","#npm-zh"].includes(location.hash))loadNpmDemo();else loadDemo();

@@ -17,7 +17,7 @@ test("six independent sources produce four passes and two failures, with shortfa
   const data=core.assess(all(),conf());
   a.deepEqual(data.counts,{passed:4,over:2,review:0,missing:0,unset:0});
   a.equal(data.verdict,"over");
-  a.deepEqual(data.rows.map(v=>v.kind),core.kinds.filter(k=>k!=="patch"));
+  a.deepEqual(data.rows.map(v=>v.kind),core.kinds.filter(k=>k!=="patch"&&k!=="npm"));
   a.deepEqual(data.rows.map(v=>v.value),[4,430,540,7,93,93.33]);
   a.deepEqual(data.rows.map(v=>v.margin),[-4,-180,60,3,3,3.33]);
   a.match(render.make().markdown(data),/2,410 → 2,840 ms/);
@@ -91,7 +91,7 @@ test("policy inside an evidence batch, mixed formats, arbitrary JSON and duplica
     {format:"har-silhouette/1"},{...read("lighthouse"),...read("coverage")}])
     invalid(()=>src.project(item),"unknown");
   invalid(()=>src.group([signal("rows"),signal("rows")]),"duplicate");
-  invalid(()=>src.group(Array(8).fill(signal("rows"))),"size");
+  invalid(()=>src.group(Array(9).fill(signal("rows"))),"size");
 });
 test("BOM, UTF-8, repeated and escaped names, nested arrays and size checks",()=>{
   const parse=s=>src.parse(Buffer.from(s));

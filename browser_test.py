@@ -306,6 +306,57 @@ def main():
         click("#pcBack")
         assert summary()==seven
         private()
+        npm=json.loads((ROOT/"examples/npm.json").read_bytes())
+        npm_policy=json.loads((ROOT/"examples/npm-limits.json").read_bytes())
+        at_limit={"format":"buildslip-limits/1","maxNpmArrivals":2}
+        click("#clear")
+        click("#tryNpm")
+        expect(get("#tip-npm")).to_be_visible()
+        expect(get("#check-npm")).to_have_attribute("data-state","over")
+        expect(get(".npmTrack .arriving")).to_have_count(2)
+        expect(get(".npmTrack .departing")).to_have_count(2)
+        for w in (320,375,540,768,900,1340):
+            fit(w)
+        assert summary()["rows"][0]["value"]==2
+        get("#input-npm").fill("2")
+        expect(get("#check-npm")).to_have_attribute("data-state","passed")
+        assert json.loads(save("#getLimits"))==at_limit
+        click("#lang")
+        expect(get("#tip-npm")).to_be_visible()
+        click("#reset")
+        assert json.loads(save("#getLimits"))==npm_policy
+        click("#example")
+        assert summary()==original
+        page.goto(ORIGIN+"#npm-zh")
+        page.reload()
+        expect(get("html")).to_have_attribute("lang","zh-CN")
+        expect(get(".npmGraph")).to_contain_text("净增长 0")
+        alone=summary()
+        get("#reports").set_input_files(sample({**npm,"schema":"omitmap.details.v1","names":[MARKER]},9))
+        expect(get("#error")).to_be_visible()
+        assert summary()==alone
+        get("#reports").set_input_files(sample(npm,8))
+        expect(get("#input-npm")).to_have_value("")
+        expect(get("#check-npm")).to_have_attribute("data-state","unset")
+        click("#draft")
+        assert json.loads(save("#getLimits"))==at_limit
+        get("#reports").set_input_files(sample({**npm,"comparison":None},8))
+        expect(get("#check-npm")).to_have_attribute("data-state","review")
+        expect(get("#tip-npm")).to_be_visible()
+        get("#limits").set_input_files(sample({**policy,"minPatchCoverage":80,"maxNpmArrivals":0},9))
+        full=batch+[sample(json.loads((ROOT/"examples/change/counts.json").read_bytes()),7),sample(npm,8)]
+        get("#reports").set_input_files(full)
+        expect(get("#count")).to_have_text("8")
+        expect(get("#check-npm")).to_have_attribute("data-state","over")
+        for w in (320,390,640,873,1340):
+            fit(w)
+        whole=summary()
+        assert whole["rows"][:6]==original["rows"]
+        assert whole["counts"]=={"passed":4,"over":3,"review":1,"unset":0,"missing":0}
+        get("#reports").set_input_files(full+[full[-1]])
+        expect(get("#error")).to_be_visible()
+        assert summary()==whole
+        private()
         assert not problems,problems
         context.close()
         browser.close()

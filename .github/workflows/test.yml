@@ -61,3 +61,30 @@ jobs:
         run: |
           test "$VERDICT" = review
           test "$REVIEW" = 1
+      - name: Check all eight sources together
+        id: all_checks
+        uses: ./
+        with:
+          reports: |
+            examples/tests.json
+            examples/timing.json
+            examples/pixels.json
+            examples/rows.json
+            examples/lighthouse.json
+            examples/coverage.json
+            examples/npm.json
+          patch: examples/change/shipping.diff
+          line_report: examples/change/current.info
+          limits: examples/all-limits.json
+          language: zh-CN
+      - name: Verify arrivals count even with zero growth
+        env:
+          VERDICT: ${{ steps.all_checks.outputs.verdict }}
+          PASSED: ${{ steps.all_checks.outputs.passed }}
+          OVER: ${{ steps.all_checks.outputs.over }}
+          REVIEW: ${{ steps.all_checks.outputs.review }}
+        run: |
+          test "$VERDICT" = review
+          test "$PASSED" = 4
+          test "$OVER" = 3
+          test "$REVIEW" = 1

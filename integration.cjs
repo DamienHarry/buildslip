@@ -1,5 +1,5 @@
 "use strict";
-// Optional. Runs the source code in four explicitly supplied local checkouts.
+// Optional. Runs the source code in five explicitly supplied local checkouts.
 // Use only a directory containing checkouts you reviewed and trust.
 const fs=require("node:fs"),path=require("node:path");
 const assert=require("node:assert/strict");
@@ -85,3 +85,43 @@ for(let turn=0;turn<300;turn++){
   assert.doesNotMatch(render.make(!!(turn%2)).markdown(data),/PRIVATE_|private\.example|store\.spec|Checkout/);
 }
 console.log("300 runs · 1,200 generated reports passed projection, accounting and privacy checks.");
+
+// Compare the adapter with real, locally generated OmitMap outputs. The
+// two locks have the same reachable totals and different owner sets.
+const graph=source("omitmap","src/graph.js"),plans=source("omitmap","src/plans.js");
+const report=source("omitmap","src/report.js");
+const trees=["before","after","swap"].map(name=>graph.parse(read("omitmap",name+".json")));
+const swap=graph.view(trees[2]);
+const selected=plans.frontier(swap);
+const originalNpm=report.summary(swap,selected,plans.evaluate(swap,selected.rows[1].names),plans.changes(swap,trees[1]));
+assert.deepEqual(originalNpm,expected("npm"));
+assert.equal(processReport(originalNpm).value,2);
+const fixtureSizes=JSON.parse(read("omitmap","sizes.json")).values;
+let checked=0;
+for(const tree of trees){
+  for(const prior of [...trees,null]){
+    for(const includeDev of [false,true])for(const omitOptional of [false,true]){
+      for(const ignorePeers of [false,true])for(const target of graph.TARGETS){
+        const flags={includeDev,omitOptional,ignorePeers,target};
+        const view=graph.view(tree,flags,tree===trees[1]?fixtureSizes:null);
+        const compare=plans.changes(view,prior);
+        const lock=view.roots.filter((_,i)=>i%3===1).map(r=>r.name);
+        const policy=prior?{records:10,growth:0,...(!includeDev?{promoted:0}:{})}:{records:10};
+        const rank=plans.frontier(view,{keep:lock,metric:view.measured?"bytes":"count"});
+        const cut=rank.rows.at(-1)?.names||[];
+        const projection=plans.evaluate(view,cut,lock);
+        const modeled=report.summary(view,rank,projection,compare,policy);
+        const signal=processReport(modeled);
+        const expectedEntries=prior?view.records.filter(r=>!compare.before.lookup.has(r.node.path)).length:null;
+        assert.equal(signal.value,expectedEntries);
+        const verdict=core.assess(input.group([signal]),{npm:0});
+        const complete=prior&&!includeDev&&!omitOptional&&!ignorePeers&&target==="all";
+        assert.equal(verdict.verdict,complete?(expectedEntries?"over":"passed"):"review");
+        assert.doesNotMatch(JSON.stringify(verdict),/zine|doc-info|node_modules|fileBytes|fixture/);
+        checked++;
+      }
+    }
+  }
+}
+assert.equal(checked,1056);
+console.log(checked+" OmitMap reports · compared arrivals, missing baselines, simulations and scope changes.");

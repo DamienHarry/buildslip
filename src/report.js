@@ -9,6 +9,10 @@ const SlipReport=(function(core){
     performance:["Performance","性能评分"],
     coverage:["Line coverage","行覆盖率"],
     patch:["Patch coverage","新增行覆盖率"],
+    npm:["New npm locations","新进入的 npm 位置"],
+    npmBaseline:["Compare two lockfiles to count arrivals.","请先对比两份锁文件，才能计算新进入的位置。"],
+    npmScope:["Use the default root scope across all platforms, excluding dev and including optional and required peers.",
+      "请在根项目使用默认范围，选择所有平台，排除开发依赖，包含可选依赖和必需同级依赖。"],
     interval:["Unlisted lines could change the verdict.","未列出的行可能改变结论。"],
     noPatch:["No measured added lines.","没有可计量的新增行。"],
     binaryPatch:["Binary changes need a separate review.","二进制文件改动需要独立复核。"],
@@ -64,6 +68,16 @@ const SlipReport=(function(core){
         case "rows":return zh?fmt(f.changed)+" 行修改，"+fmt(f.added)+" 行新增，"+fmt(f.removed)+" 行删除":
           fmt(f.changed)+" edited, "+fmt(f.added)+" added, "+fmt(f.removed)+" removed";
         case "performance":return zh?"Lighthouse 性能类别，满分 100":"Lighthouse performance out of 100";
+        case "npm":{
+          if(f.baseline===undefined)return zh?fmt(f.current)+" 个可达位置":fmt(f.current)+" reachable";
+          const dev=f.promoted===undefined?"":(zh?"，其中 "+fmt(f.promoted)+" 个从开发转入":" ("+fmt(f.promoted)+" from dev)");
+          const edits=f.changed?(zh?"，另有 "+fmt(f.changed)+" 个位置版本或来源变化或无法匹配":
+            ", "+fmt(f.changed)+" changed or uncertain releases"):"";
+          return (zh?fmt(f.baseline)+" → "+fmt(f.current)+" 个可达位置，进入 "+fmt(f.entered)+
+            " 个"+dev+"，离开 "+fmt(f.left)+" 个":
+            fmt(f.baseline)+" → "+fmt(f.current)+" reachable, "+fmt(f.entered)+" arrivals"+
+            dev+", "+fmt(f.left)+" departures")+edits;
+        }
         case "patch":{
           const band=f.low===null||f.high===f.low?"":(zh?"，可能范围 ":", range ")+fmt(f.low)+"–"+fmt(f.high)+"%";
           return (zh?fmt(f.added)+" 行新增，"+fmt(f.covered)+" 行覆盖，"+fmt(f.missed)+" 行未覆盖，"+
@@ -78,14 +92,14 @@ const SlipReport=(function(core){
     function explanation(row){
       const notes=[facts(row),...row.reasons.map(t)];
       const f=row.facts;
-      if(f.junitBefore||f.possibleMoves||row.kind==="patch"&&row.reasons.length)notes[0]+=zh?"。":".";
+      if(f.junitBefore||f.possibleMoves||["patch","npm"].includes(row.kind)&&row.reasons.length)notes[0]+=zh?"。":".";
       if(f.junitBefore){
         notes.push((zh?"JUnit XML 文件数 ":"JUnit XML files ")+fmt(f.junitBefore)+" → "+fmt(f.junitCurrent)+
           (zh?"，报告可能省略重试。":". Retries may be omitted."));
       }
       if(f.possibleMoves)notes.push(zh?"同名移动候选 "+fmt(f.possibleMoves)+" 对，仍按原标识计数。":
         "Possible moves · "+fmt(f.possibleMoves)+". Strict counts still apply.");
-      return notes.join(zh&&(f.junitBefore||f.possibleMoves)?"":" ");
+      return notes.join(zh&&(f.junitBefore||f.possibleMoves||row.kind==="npm")?"":" ");
     }
     const headers=["metric","reading","limit","margin","status","detail"].map(t);
     const cells=row=>[metric(row),observed(row),rule(row),delta(row),t(row.state),explanation(row)];

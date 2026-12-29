@@ -5,7 +5,7 @@ Use Node.js 22 or 24. Edit `src/` and regenerate the single HTML file. Only synt
 ```sh
 node build.cjs
 node build.cjs --check
-node --test core.test.cjs cli.test.cjs patch.test.cjs
+node --test core.test.cjs cli.test.cjs patch.test.cjs npm.test.cjs
 ```
 
 The shared input layer reduces reports to measurements, numeric context and fixed reason codes. Test each new adapter with unexpected metadata, invalid totals and a sentinel string that must never reach a viewer, report, CLI diagnostic or runner output. Verify exact equality, a missing report, an unset threshold, a marginal failure and an inconclusive report. Check the English and Chinese samples under `docs/` after changing output.
@@ -14,13 +14,13 @@ For coverage changes, check both measured and unlisted additions. Confirm that a
 
 ## Optional cross-project checks
 
-If you have local, reviewed checkouts of RowTrail, HAR Silhouette, SuiteDelta and MaskPair beside this project, use Node 22.12 or later to run the command below. It loads JavaScript from those sibling checkouts. Only point it at your trusted sources.
+If you have local, reviewed checkouts of RowTrail, HAR Silhouette, SuiteDelta, MaskPair and OmitMap beside this project, use Node 22.12 or later to run the command below. It loads JavaScript from those sibling checkouts. Only point it at your trusted sources.
 
 ```sh
 node integration.cjs --sources ..
 ```
 
-This recomputes the three text examples and sends 300 generated runs through all four report adapters, including synthetic images passed directly to the MaskPair core. To reproduce the screenshot counts in the checked-in example, follow MaskPair’s setup steps, then run `node maskpair.cjs examples/before.png examples/after.png --layout examples/layout.json` from that project. Compare the result to [pixels.json](./examples/pixels.json).
+The integration check recreates the text examples and exercises 300 generated runs, including synthetic images passed directly to the MaskPair core. It also replays 1,056 OmitMap reports with different scopes, simulated removals, byte weights, thresholds and missing baselines. To reproduce the screenshot counts in the checked-in example, follow MaskPair’s setup steps, then run `node maskpair.cjs examples/before.png examples/after.png --layout examples/layout.json` from that project. Compare the result to [pixels.json](./examples/pixels.json).
 
 ## Optional browser checks
 

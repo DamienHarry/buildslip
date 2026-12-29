@@ -2,9 +2,9 @@
 "use strict";
 const SlipInput=(()=>{
   const maxBytes=12*1024*1024;
-  const maxFiles=7;
+  const maxFiles=8;
   const messages={
-    size:["Use up to seven reports, 12 MiB each. A limits file may be up to 64 KiB.","最多七份报告，每份不超过 12 MiB。规则文件上限 64 KiB。"],
+    size:["Use up to eight reports, 12 MiB each. A limits file may be up to 64 KiB.","最多八份报告，每份不超过 12 MiB。规则文件上限 64 KiB。"],
     mapSize:["Local line map is too large. Export patch counts instead.","本地逐行明细过大，请改用新增行统计。"],
     patchInput:["Check the unified Git patch, coverage report and path prefix.","请核对 Git 差异、覆盖率报告和路径前缀。"],
     file:["Choose readable local files.","请选择可读的本地文件。"],
@@ -12,6 +12,8 @@ const SlipInput=(()=>{
     depth:["This JSON exceeds the nesting or field limit.","JSON 超过嵌套或字段数量限制。"],
     repeated:["Repeated JSON keys can change a result. Use an unambiguous export.","JSON 中的重复键可能改变结果，请重新导出。"],
     unknown:["Unsupported report. Use Lighthouse, Istanbul or a supported aggregate export.","未识别的报告。请使用 Lighthouse、Istanbul 或支持的汇总导出。"],
+    npmDetails:["Export counts from OmitMap without --details. Keep private package paths local.",
+      "请使用 OmitMap 的统计 JSON，命令行导出时去掉 --details，保留私有路径在本机。"],
     invalid:["The measurements or totals disagree. Check the original report.","测量值或总数不一致，请核对原报告。"],
     duplicate:["Only one report per tool can represent a run.","一次运行中每个工具只能提供一份报告。"],
     policy:["Use a BuildSlip limits file with supported numeric thresholds.","请选择 BuildSlip 规则文件，使用支持的数值阈值。"],
@@ -193,8 +195,97 @@ const SlipInput=(()=>{
     if(v.unmatchedFiles)reasons.push("fileGap");
     return {kind:"patch",value:pct(v.covered,measured),facts,reasons};
   }
+  // OmitMap reports contain a real comparison and a hypothetical cut.
+  // Keep the two ledgers separate. Only newly reachable locations in
+  // the real comparison can satisfy maxNpmArrivals.
+  function npm(v){
+    function exact(obj,names){
+      const keys=names.split(" ");
+      need(object(obj)&&Object.keys(obj).length===keys.length&&keys.every(k=>has(obj,k)));
+    }
+    exact(v,"schema lockfileVersion target scope includeDev omitOptional ignorePeers locked direct reachable notes comparison gate removal best");
+    const targets=["all","linux-x64-glibc","linux-x64-musl","linux-arm64-glibc","linux-arm64-musl",
+      "darwin-arm64","darwin-x64","win32-x64","win32-arm64","win32-ia32","freebsd-x64"];
+    need([2,3].includes(v.lockfileVersion)&&["root","local"].includes(v.scope)&&targets.includes(v.target)&&
+      [v.includeDev,v.omitOptional,v.ignorePeers].every(x=>typeof x==="boolean")&&
+      integer(v.locked,25000)&&integer(v.direct,800)&&object(v.reachable));
+    const noteKeys="platformSkipped absentOptional optionalPeers omittedOptional ignoredPeers conditional bundled linked overlapping";
+    exact(v.notes,noteKeys);
+    need(integers(v.notes,noteKeys,160000));
+    const measured=has(v.reachable,"measured");
+    function weight(item){
+      exact(item,measured?"count measured fileBytes":"count");
+      need(integer(item.count,v.locked));
+      if(measured)need(integer(item.measured,item.count)&&integer(item.fileBytes,Number.MAX_SAFE_INTEGER)&&
+        (item.measured||!item.fileBytes));
+    }
+    weight(v.reachable);
+    const current=v.reachable.count;
+    need((v.direct||!current)&&v.notes.conditional<=current&&v.notes.bundled<=current);
+    const delta=v.comparison;
+    if(delta!==null){
+      const fields="before after lockedBefore lockedAfter entered promoted left retained changed redirected";
+      exact(delta,fields);
+      need(integers(delta,fields,25000)&&delta.lockedAfter===v.locked&&delta.after===current&&
+        delta.before===delta.left+delta.retained&&delta.after===delta.entered+delta.retained&&
+        delta.promoted<=delta.entered&&delta.before+delta.promoted<=delta.lockedBefore&&
+        delta.changed+delta.redirected<=delta.retained&&(!v.includeDev||!delta.promoted));
+    }
+    const rem=v.removal;
+    exact(rem,"kept selected gone solo joint held other remaining");
+    need(integers(rem,"kept selected",v.direct)&&rem.kept+rem.selected<=v.direct);
+    for(const key of ["gone","solo","joint","held","other","remaining"])weight(rem[key]);
+    for(const key of Object.keys(v.reachable)){
+      need(rem.gone[key]===rem.solo[key]+rem.joint[key]&&
+        rem.remaining[key]===rem.held[key]+rem.other[key]&&
+        v.reachable[key]===rem.gone[key]+rem.remaining[key]);
+    }
+    need((rem.selected||!rem.gone.count&&!rem.held.count)&&(rem.selected>=2||!rem.joint.count)&&
+      (rem.selected!==v.direct||!rem.remaining.count));
+    const plan=v.best;
+    exact(plan,"metric capped rows");
+    const bytes=plan.metric==="bytes",free=v.direct-rem.kept;
+    need((plan.metric==="count"||bytes&&v.reachable.measured===current)&&typeof plan.capped==="boolean"&&
+      Array.isArray(plan.rows)&&plan.rows.length<=Math.min(free,6)&&!!plan.rows.length===!!free&&
+      (!plan.capped||plan.rows.length<Math.min(free,6)));
+    let last=0;
+    plan.rows.forEach((row,index)=>{
+      exact(row,bytes?"removals count joint fileBytes":"removals count joint");
+      const score=bytes?row.fileBytes:row.count;
+      need(row.removals===index+1&&integer(row.count,current)&&integer(row.joint,row.count)&&
+        (index||row.joint===0)&&(!bytes||integer(row.fileBytes,v.reachable.fileBytes))&&score>=last);
+      last=score;
+    });
+    // OmitMap's local limits never replace the separate BuildSlip policy.
+    if(v.gate!==null){
+      exact(v.gate,"pass tests");
+      const gate=v.gate,ids=new Set();
+      need(Array.isArray(gate.tests)&&gate.tests.length>0&&gate.tests.length<=3);
+      for(const test of gate.tests){
+        exact(test,"id value cap pass");
+        need(!ids.has(test.id)&&integer(test.cap,999999999));
+        ids.add(test.id);
+        const actual=test.id==="records"?current:delta&&test.id==="growth"?current-delta.before:
+          delta&&!v.includeDev&&test.id==="promoted"?delta.promoted:undefined;
+        need(actual!==undefined&&test.value===actual&&test.pass===(actual<=test.cap));
+      }
+      need(gate.pass===gate.tests.every(x=>x.pass));
+    }
+    const facts={current,locked:v.locked};
+    const reasons=[];
+    if(!delta)reasons.push("npmBaseline");
+    else Object.assign(facts,{baseline:delta.before,entered:delta.entered,left:delta.left,
+      ...(!v.includeDev?{promoted:delta.promoted}:{}),changed:delta.changed});
+    if(v.includeDev||v.omitOptional||v.ignorePeers||v.scope!=="root"||v.target!=="all")
+      reasons.push("npmScope");
+    return {kind:"npm",value:delta?.entered??null,facts,reasons};
+  }
   function project(v){
     need(object(v),"unknown");
+    if(typeof v.schema==="string"&&v.schema.startsWith("omitmap.")){
+      need(v.schema==="omitmap.counts.v1","npmDetails");
+      return npm(v);
+    }
     if(has(v,"format")){
       switch(v.format){
         case "suite-delta/1":return tests(v);

@@ -1,0 +1,86 @@
+{
+  "schema": "omitmap.counts.v1",
+  "lockfileVersion": 3,
+  "target": "all",
+  "scope": "root",
+  "includeDev": false,
+  "omitOptional": false,
+  "ignorePeers": false,
+  "locked": 21,
+  "direct": 5,
+  "reachable": {
+    "count": 19
+  },
+  "notes": {
+    "platformSkipped": 0,
+    "absentOptional": 0,
+    "optionalPeers": 0,
+    "omittedOptional": 0,
+    "ignoredPeers": 0,
+    "conditional": 0,
+    "bundled": 0,
+    "linked": 0,
+    "overlapping": 0
+  },
+  "comparison": {
+    "before": 19,
+    "after": 19,
+    "lockedBefore": 21,
+    "lockedAfter": 21,
+    "entered": 2,
+    "promoted": 2,
+    "left": 2,
+    "retained": 17,
+    "changed": 0,
+    "redirected": 1
+  },
+  "gate": null,
+  "removal": {
+    "kept": 0,
+    "selected": 2,
+    "gone": {
+      "count": 10
+    },
+    "solo": {
+      "count": 2
+    },
+    "joint": {
+      "count": 8
+    },
+    "held": {
+      "count": 1
+    },
+    "other": {
+      "count": 8
+    },
+    "remaining": {
+      "count": 9
+    }
+  },
+  "best": {
+    "metric": "count",
+    "capped": false,
+    "rows": [
+      {
+        "removals": 1,
+        "count": 4,
+        "joint": 0
+      },
+      {
+        "removals": 2,
+        "count": 10,
+        "joint": 8
+      },
+      {
+        "removals": 3,
+        "count": 14,
+        "joint": 8
+      },
+      {
+        "removals": 4,
+        "count": 16,
+        "joint": 8
+      }
+    ]
+  }
+}
