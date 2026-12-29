@@ -2,7 +2,7 @@
 
 **把多份构建报告整理成一张可以贴进 Pull Request 的检查表。** 既能设置阈值，也能发现本次漏交的检查。汇总中省略文件名、网址、源码和日志。
 
-[打开六份报告的交互示例](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [English](./README.md) · [单文件离线版](./index.html) · [GitHub Action](#github-action) · [示例 Markdown](./docs/sample.zh-CN.md)
+[试用六份报告](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [检查新增行](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [English](./README.md) · [单文件离线版](./index.html) · [GitHub Action](#github-action) · [示例 Markdown](./docs/sample.zh-CN.md)
 
 [![BuildSlip 汇总六项检查，四项达标，两项未达标。请求总跨度超过阈值 180 毫秒。](./docs/zh-CN.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/)
 
@@ -27,6 +27,41 @@
 - [RowTrail](https://github.com/DamienHarry/rowtrail) 合计修改、新增及删除的行数。[示例共 7 行](./examples/rows.json)，上限为 `maxChangedRows`。
 
 每个来源限一份 JSON，每份不超过 12 MiB。后四项使用对应工具的汇总导出。请在原工具处理原始 HAR、截图、表格和 Playwright 执行记录。Istanbul 使用 `json-summary` 报告器，Lighthouse 选择 JSON 输出。
+
+## 四个测试全部通过，哪两笔运费没有测到？
+
+点「新增行覆盖率 → 未覆盖」。[运费样例](examples/change/shipping.diff)中，第 10 行的离岛附加费和第 13 行的重件附加费均未执行。右侧可点测试名称，查看它执行过哪些行。
+
+[![第 10、13 行未执行。七行有命中，两行未列出。](docs/patch-zh.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch)
+
+1. 同时选择一份 Git 统一差异文件（`.diff` 或 `.patch`）和一份逐行报告。支持 LCOV（`.info`、`.lcov`）、coverage.py JSON 和 Istanbul 的 `coverage-final.json`。两份文件需针对同一版代码。单文件最大 12 MiB。
+2. 核对完整相对路径。报告为绝对路径时，可选择移除目录前缀。仅当一个前缀能匹配所有改动路径时页面才建议，需点击确认。路径不匹配、二进制改动或没有任何可计量的新增行均需复核。
+3. 点「保存统计」或「带回审查单」。这一项可和原有六项一起核对。汇总中不含路径、源码或测试名称。离开新增行页面会释放所选文件。示例不会混入导入的真实报告。
+
+[示例报告](examples/change/current.json)中 11 行新增，7 行已执行，2 行未执行，另有 `else:` 和注释两行没有记录。已计量部分为 7/9。先将未知行全部视为没执行，再全部视为已执行，得到 7/11 至 9/11 的范围。明确排除的行不参与计算。百分数向下保留两位小数。
+
+| 最低要求 | 结果 | 依据 |
+| --- | --- | --- |
+| 60% | 达标 | 即使是 7/11 也达标。 |
+| 80% | 需核对 | 两行未知数据会影响判断。 |
+| 90% | 未达标 | 即使是 9/11 也不够。 |
+
+余量依据下界，缺口依据上界。存在未列出行时不会自动生成阈值。建议核对后自行配置 `minPatchCoverage`。
+
+```sh
+node buildslip.cjs --patch examples/change/shipping.diff --line-report examples/change/current.json --limits examples/change/limits.json --check --zh
+node buildslip.cjs --patch examples/change/shipping.diff --line-report examples/change/current.info --format patch
+```
+
+第一条命令使用 80% 门槛，特意返回 1。第二条生成[同等计数](examples/change/counts.json)。真实项目可使用 `git diff --no-color --no-ext-diff --src-prefix=a/ --dst-prefix=b/ BASE HEAD -- src/ > change.diff`，请替换版本与源码目录，用 UTF-8 保存完整文本，避免颜色、合并提交的多方差异或不完整片段。用 `--coverage-root` 指定报告中要移除的目录前缀。
+
+### 如何解读测试名称
+
+- Python 项目使用 pytest-cov 时可加 `--cov-context=test`，再运行 `python -m coverage json --show-contexts`。LCOV 可用 `TN` 提供名称。LCOV 只根据 `DA` 逐行计数。当 Node.js 报告的行与分支命中不同，正数分支记录不会覆盖零次行记录。Istanbul 取同一行起始语句中最高的执行次数。
+- 最多 16 个名称时，找出能覆盖全部有名称命中行的最小组合。17 至 4,096 个名称时，每次选能增加最多已覆盖行的名称。更多名称只显示行统计。名称可能是测试套件或准备步骤，组合仅用于定位，不能代替完整测试。
+- 本地选项 `--format line-map` 会显示文件路径、行号与执行名称。请勿把这份明细上传到公开任务摘要。
+
+[手机预览](docs/patch-mobile.png) · [详细格式与上限](docs/patch.md)
 
 ## 命令行
 
@@ -61,7 +96,7 @@ node buildslip.cjs examples/tests.json examples/timing.json examples/pixels.json
 ```yaml
 - name: 汇总构建检查
   id: summary
-  uses: DamienHarry/buildslip@508fb7f5ce767d3283fbd404070e9be5b84c2076
+  uses: DamienHarry/buildslip@8473a8c310e6a9e6dfe87a949e7dad53a21ab56d
   with:
     reports: |
       reports/lighthouse.json
@@ -72,6 +107,19 @@ node buildslip.cjs examples/tests.json examples/timing.json examples/pixels.json
 ```
 
 路径相对工作区，每行一个，不展开通配符，也不执行命令。Action 用运行器的 Node 24 生成任务摘要并输出 `verdict`、`passed`、`over`、`review`、`missing` 和 `unset`。后五项为计数。默认 `check: "false"` 仅汇总可读报告。无需传入令牌，不下载构件、不发布评论。可先检查[示例工作流](./.github/workflows/test.yml)和 [Action 定义](./action.yml)。
+
+如果只检查新增行，先在运行器工作区准备好同一版本的 Git 差异与逐行报告，并使用经过核对的[阈值文件](examples/change/limits.json)。可同时传入上面的 `reports`。若使用绝对路径，`coverage_root` 可指定移除的前缀。
+
+```yaml
+- name: Check added lines
+  uses: DamienHarry/buildslip@8473a8c310e6a9e6dfe87a949e7dad53a21ab56d
+  with:
+    patch: reports/change.diff
+    line_report: reports/lcov.info
+    limits: ci/patch-limits.json
+    check: "true"
+    language: zh-CN
+```
 
 ## 使用边界
 

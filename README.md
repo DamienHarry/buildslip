@@ -2,7 +2,7 @@
 
 **Turn a pile of CI reports into one pull request summary.** Set limits, spot missing checks and share the numbers without copying paths, URLs or logs.
 
-[Try six sample reports](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [中文](./README.zh-CN.md) · [Offline HTML](./index.html) · [GitHub Action](#github-action) · [Sample Markdown](./docs/sample.md)
+[Try six reports](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [Check added lines](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [中文](./README.zh-CN.md) · [Offline HTML](./index.html) · [GitHub Action](#github-action) · [Sample Markdown](./docs/sample.md)
 
 [![BuildSlip shows six checks, four within their limits and two outside. The slow run missed its limit by 180 ms.](./docs/en.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/)
 
@@ -27,6 +27,20 @@ A positive margin means room to spare. A negative one is the distance to the lim
 - [RowTrail](https://github.com/DamienHarry/rowtrail) adds edited, added and removed rows. Set `maxChangedRows` and try the [seven changed rows](./examples/rows.json).
 
 Use a single JSON report for each kind, up to 12 MiB each. For the last four formats use the named aggregate export. Raw HARs, screenshots, CSVs, execution traces and Playwright reporter files belong in the respective source tools. For Istanbul, select the `json-summary` reporter. For Lighthouse, select JSON output.
+
+## What did this patch leave untested?
+
+All four tests passed in the [shipping fee example](examples/change/shipping.diff). Open **Patch coverage**, then **Missed**. The island and heavy-parcel fees on lines 10 and 13 have no hits. Select either test label to find the lines it reached.
+
+[![Two added surcharges have zero hits. Seven of nine measured lines are covered.](docs/patch.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch)
+
+Choose a unified text diff and **one** LCOV, coverage.py JSON or Istanbul `coverage-final.json` report. Verify the files came from the same revision. Save the small counts JSON, or bring the numbers back as a seventh optional check. Names, paths, test labels and code stay out of the summary.
+
+```sh
+node buildslip.cjs --patch examples/change/shipping.diff --line-report examples/change/current.json --limits examples/change/limits.json --check
+```
+
+This returns 1. Seven of nine measured additions ran, with two more lines unlisted. A minimum of 60% passes, 80% needs review, and 90% fails even if both unknowns were covered. [Read the bounds and prepare your files](docs/patch.md). Use `--format patch` without limits to save only counts. `--format line-map` exposes paths, line numbers and context names for local inspection.
 
 ## Command line
 
@@ -61,7 +75,7 @@ Place both reports and a **trusted** limits file in the runner workspace first. 
 ```yaml
 - name: Summarize build checks
   id: summary
-  uses: DamienHarry/buildslip@508fb7f5ce767d3283fbd404070e9be5b84c2076
+  uses: DamienHarry/buildslip@8473a8c310e6a9e6dfe87a949e7dad53a21ab56d
   with:
     reports: |
       reports/lighthouse.json
@@ -72,6 +86,18 @@ Place both reports and a **trusted** limits file in the runner workspace first. 
 ```
 
 Paths are relative to the workspace, one literal file per line. No globs or shell commands. The action uses Node 24 and writes the job summary and six outputs, `verdict`, `passed`, `over`, `review`, `missing` and `unset`. The last five are counts. The default `check: "false"` is informational. Set `language: zh-CN` for Chinese. The action never posts a comment, downloads artifacts or uses a GitHub token. See the [tested fixture step](./.github/workflows/test.yml) and [action definition](./action.yml).
+
+For a patch-only job, provide the two files and a trusted limit such as [this policy](examples/change/limits.json). You may also add `reports` as above. Use `coverage_root` for an explicit directory prefix in the coverage report. The action reads only the given workspace files. Generate the patch and coverage on the tested revision before this step.
+
+```yaml
+- name: Check added lines
+  uses: DamienHarry/buildslip@8473a8c310e6a9e6dfe87a949e7dad53a21ab56d
+  with:
+    patch: reports/change.diff
+    line_report: reports/lcov.info
+    limits: ci/patch-limits.json
+    check: "true"
+```
 
 ## How far to trust a summary
 

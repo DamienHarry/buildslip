@@ -5,10 +5,12 @@ Use Node.js 22 or 24. Edit `src/` and regenerate the single HTML file. Only synt
 ```sh
 node build.cjs
 node build.cjs --check
-node --test core.test.cjs cli.test.cjs
+node --test core.test.cjs cli.test.cjs patch.test.cjs
 ```
 
 The shared input layer reduces reports to measurements, numeric context and fixed reason codes. Test each new adapter with unexpected metadata, invalid totals and a sentinel string that must never reach a viewer, report, CLI diagnostic or runner output. Verify exact equality, a missing report, an unset threshold, a marginal failure and an inconclusive report. Check the English and Chinese samples under `docs/` after changing output.
+
+For coverage changes, check both measured and unlisted additions. Confirm that aggregate exports never contain paths, code or context labels. Include raw Git and reporter files only when they are synthetic. The [patch guide](docs/patch.md) describes supported formats.
 
 ## Optional cross-project checks
 
