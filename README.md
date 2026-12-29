@@ -92,7 +92,7 @@ Place both reports and a **trusted** limits file in the runner workspace first. 
 ```yaml
 - name: Summarize build checks
   id: summary
-  uses: DamienHarry/buildslip@5b32d3153884e62ed8f3decb94668c4cac6a6213
+  uses: DamienHarry/buildslip@7a70026be0ce2d56e86b0b029d62e01b73275c5f
   with:
     reports: |
       reports/lighthouse.json
@@ -108,7 +108,7 @@ For a patch-only job, provide the two files and a trusted limit such as [this po
 
 ```yaml
 - name: Check added lines
-  uses: DamienHarry/buildslip@5b32d3153884e62ed8f3decb94668c4cac6a6213
+  uses: DamienHarry/buildslip@7a70026be0ce2d56e86b0b029d62e01b73275c5f
   with:
     patch: reports/change.diff
     line_report: reports/lcov.info
