@@ -1,0 +1,85 @@
+# BuildSlip
+
+**Turn a pile of CI reports into one pull request summary.** Set limits, spot missing checks and share the numbers without copying paths, URLs or logs.
+
+[Try six sample reports](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [中文](./README.zh-CN.md) · [Offline HTML](./index.html) · [GitHub Action](#github-action) · [Sample Markdown](./docs/sample.md)
+
+[![BuildSlip shows six checks, four within their limits and two outside. The slow run missed its limit by 180 ms.](./docs/en.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/)
+
+The example build has **93.33% line coverage** and a **93 performance score**. It also lost four clean Playwright checks and added 430 ms to the request span. Change the time limit from 250 to 430. The timing passes at equality and the lost tests remain visible. Remove a required input and the result becomes **Needs review**.
+
+## Start with reports you already have
+
+You can use Lighthouse or Istanbul by itself. Each JSON report contributes one check. No server, account or runtime packages are required.
+
+1. Save [index.html](./index.html) with GitHub’s **Download raw file** button and open it locally.
+2. Select **Open reports** and choose all the JSON files from one run together. The first import clears the entire sample. Each subsequent batch replaces the reports, keeping your chosen limits.
+3. Select a check to inspect its basis. Set a limit, or use **Fill blank limits** to draft missing rules from conclusive measurements. It never overwrites an existing rule. Review the draft, then choose **Save limits**.
+4. Reuse that file with **Load limits**. A configured limit also requires the corresponding report. Use **Copy Markdown** or export a script-free HTML page or aggregate JSON.
+
+A positive margin means room to spare. A negative one is the distance to the limit. The direction depends on the check. A blank threshold stays unrated.
+
+| Input JSON | Measurement | Limits key | Example |
+| --- | --- | --- | --- |
+| [Lighthouse](https://github.com/GoogleChrome/lighthouse) report | Performance score × 100 | `minPerformance` | [93 points](./examples/lighthouse.json) |
+| [Istanbul / nyc](https://github.com/istanbuljs/nyc) `coverage-summary.json` | Covered lines / total lines | `minLineCoverage` | [280 of 300](./examples/coverage.json) |
+| [SuiteDelta](https://github.com/DamienHarry/suite-delta) summary | Previously clean tests that changed or disappeared | `maxLostTests` | [4 tests](./examples/tests.json) |
+| [HAR Silhouette](https://github.com/DamienHarry/har-silhouette) comparison | Current request span minus baseline span | `maxSpanIncreaseMs` | [+430 ms](./examples/timing.json) |
+| [MaskPair](https://github.com/DamienHarry/maskpair) counts | Changed visible pixels after masking | `maxChangedPixels` | [540 pixels](./examples/pixels.json) |
+| [RowTrail](https://github.com/DamienHarry/rowtrail) counts | Edited + added + removed rows | `maxChangedRows` | [7 rows](./examples/rows.json) |
+
+Use a single JSON report for each kind, up to 12 MiB each. For the last four formats use the named aggregate export. Raw HARs, screenshots, CSVs, execution traces and Playwright reporter files belong in the respective source tools. For Istanbul, select the `json-summary` reporter. For Lighthouse, select JSON output.
+
+## Command line
+
+Use Node.js 22 or 24. Start in the repository root. No installation step.
+
+```sh
+node buildslip.cjs examples/lighthouse.json examples/coverage.json
+node buildslip.cjs examples/lighthouse.json examples/coverage.json --format limits
+```
+
+Redirect the second command to a fresh path and review the numbers. The [sample limits](./examples/limits.json) require all six reports. This complete example intentionally exits with **1**.
+
+```sh
+node buildslip.cjs examples/tests.json examples/timing.json examples/pixels.json examples/rows.json examples/lighthouse.json examples/coverage.json --limits examples/limits.json --check
+```
+
+Choose `--format markdown` (default), `html` or `json` for the summary and `--zh` for Chinese. Use `--format limits` separately from `--check`. It fills blank limits from the current observations, clamping negative span increases to zero. A draft cannot tell you what your release should tolerate.
+
+| Verdict | Condition | Exit with `--check` |
+| --- | --- | ---: |
+| `review` | A required report is absent or evidence is inconclusive. | 1 |
+| `over` | At least one conclusive result fails a limit. | 1 |
+| `unset` | At least one conclusive report has no limit. | 1 |
+| `passed` | Every supplied and required check is conclusive and within limits. | 0 |
+
+The first applicable verdict wins. The summary retains individual states. Without `--check` a readable review exits with 0. Invalid files, duplicated formats, inconsistent totals or invalid options exit with 2. Input names and parser excerpts are omitted from errors.
+
+## GitHub Action
+
+Place both reports and a **trusted** limits file in the runner workspace first. This two-report example needs only the `minPerformance` and `minLineCoverage` keys alongside `"format": "buildslip-limits/1"`. Use reviewed limits from the base revision when enforcing a rule on contributions.
+
+```yaml
+- name: Summarize build checks
+  id: summary
+  uses: DamienHarry/buildslip@feb84ff75562e085dd2a2c4bea805569b23b8894
+  with:
+    reports: |
+      reports/lighthouse.json
+      coverage/coverage-summary.json
+    limits: ci/buildslip-limits.json
+    check: "true"
+    language: en
+```
+
+Paths are relative to the workspace, one literal file per line. No globs or shell commands. The action uses Node 24 and writes the job summary and six outputs, `verdict`, `passed`, `over`, `review`, `missing` and `unset`. The last five are counts. The default `check: "false"` is informational. Set `language: zh-CN` for Chinese. The action never posts a comment, downloads artifacts or uses a GitHub token. See the [tested fixture step](./.github/workflows/test.yml) and [action definition](./action.yml).
+
+## How far to trust a summary
+
+- Reports are supplied by the caller. BuildSlip cannot establish their origin or verify that all runs used the same environment, test selection, masks, thresholds or dataset. A passing review covers only the configured measurements and the reports supplied.
+- Incomplete captures, increases in HTTP errors, ambiguous tests, changed project selection, unexpected test results, fully masked images, unresolved table keys, changed columns, empty line coverage and missing scores require review. Increasing the limit does not clear those warnings. Malformed data fails validation.
+- Performance and line coverage use two decimal places, rounded down. Line coverage is recomputed from `total.lines.covered` and `total.lines.total`. Keep existing test, accessibility and security checks in CI.
+- The browser uses neither storage nor telemetry. Opening the hosted page contacts GitHub Pages. For sensitive inputs, use the downloaded app offline. Exports contain fixed labels, numeric facts and status codes. Counts and timing patterns can still be confidential. Review the preview before sharing.
+
+The [examples](./examples/) are synthetic. The four comparison reports come from the source tools’ public samples. The other two are small fictional inputs. [Development and integration checks](./CONTRIBUTING.md) · [MIT license](./LICENSE)

@@ -1,0 +1,34 @@
+# Contributing
+
+Use Node.js 22 or 24. Edit `src/` and regenerate the single HTML file. Only synthetic examples belong in this repository. Never attach real reports to a public issue.
+
+```sh
+node build.cjs
+node build.cjs --check
+node --test core.test.cjs cli.test.cjs
+```
+
+The shared input layer reduces reports to measurements, numeric context and fixed reason codes. Test each new adapter with unexpected metadata, invalid totals and a sentinel string that must never reach a viewer, report, CLI diagnostic or runner output. Verify exact equality, a missing report, an unset threshold, a marginal failure and an inconclusive report. Check the English and Chinese samples under `docs/` after changing output.
+
+## Optional cross-project checks
+
+If you have local, reviewed checkouts of RowTrail, HAR Silhouette, SuiteDelta and MaskPair beside this project, use Node 22.12 or later to run the command below. It loads JavaScript from those sibling checkouts. Only point it at your trusted sources.
+
+```sh
+node integration.cjs --sources ..
+```
+
+This recomputes the three text examples and sends 300 generated runs through all four report adapters, including synthetic images passed directly to the MaskPair core. To reproduce the screenshot counts in the checked-in example, follow MaskPair’s setup steps, then run `node maskpair.cjs examples/before.png examples/after.png --layout examples/layout.json` from that project. Compare the result to [pixels.json](./examples/pixels.json).
+
+## Optional browser checks
+
+Use Python 3.10 or later with Python Playwright, a local browser engine and Node on PATH. All page requests go to a small in-memory test fixture. The tests include clipboard denial, both languages, exports, thresholds, whole-run replacement and a marker that must not appear in the saved app or summaries.
+
+```sh
+python -m playwright install chromium firefox webkit
+python browser_test.py
+TEST_ENGINE=firefox python browser_test.py
+TEST_ENGINE=webkit python browser_test.py
+```
+
+These environment assignments use POSIX syntax. Set `CAPTURE_DOCS=1` to regenerate the screenshots. The workflow uses only the local action and verifies the six outputs against the six fictional inputs.
