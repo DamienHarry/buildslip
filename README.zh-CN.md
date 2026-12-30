@@ -2,11 +2,15 @@
 
 **把多份构建报告整理成一张可以贴进 Pull Request 的检查表。** 既能设置阈值，也能发现本次漏交的检查。汇总中省略文件名、网址、源码和日志。
 
-[单文件命令行](#通过管道核对一份报告) · [试用六份报告](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [满分为何不达标](https://damienharry.github.io/DamienHarry/demos/buildslip/#icu-zh) · [验证三方合并](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge-zh) · [回放六笔报价](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag-zh) · [总数不变的 npm 更新](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm-zh) · [检查新增行](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [English](./README.md) · [单文件离线版](./index.html) · [GitHub Action](#github-action) · [示例 Markdown](./docs/sample.zh-CN.md)
+[试用六份报告](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [管道用法](#通过管道核对一份报告) · [GitHub Action](#github-action) · [示例 Markdown](./docs/sample.zh-CN.md) · [English](./README.md)
+
+**下载 v0.1.0**　[buildslip.cjs](https://github.com/DamienHarry/buildslip/releases/download/v0.1.0/buildslip.cjs) · [离线网页版](https://github.com/DamienHarry/buildslip/releases/download/v0.1.0/buildslip.html) · [发行说明与 SHA-256](https://github.com/DamienHarry/buildslip/releases/tag/v0.1.0)
 
 [![BuildSlip 汇总六项检查，四项达标，两项未达标。请求总跨度超过阈值 180 毫秒。](./docs/zh-CN.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/)
 
 示例的行覆盖率有 **93.33%**，性能评分有 **93 分**，但 4 项原本稳定通过的测试发生了变化，请求总跨度也增加了 430 毫秒。把时间阈值从 250 改成 430，计时项就会达标，测试项仍会提醒。若下一次漏交必需的报告，整体状态会变成「需要核对」。
+
+**试试其他案例**　[满分为何不达标](https://damienharry.github.io/DamienHarry/demos/buildslip/#icu-zh) · [验证三方合并](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge-zh) · [回放六笔报价](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag-zh) · [总数不变的 npm 更新](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm-zh) · [检查新增行](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch)
 
 ## 用自己的报告开始
 
@@ -161,9 +165,11 @@ node buildslip.cjs --patch examples/change/shipping.diff --line-report examples/
 
 ## 通过管道核对一份报告
 
+用 Node.js 22 或 24 运行发行页的 [buildslip.cjs](https://github.com/DamienHarry/buildslip/releases/download/v0.1.0/buildslip.cjs)。核对 [SHA-256](https://github.com/DamienHarry/buildslip/releases/tag/v0.1.0) 后，在下载目录打开终端。源码树中的同名脚本依赖同一仓库的其他文件，需完整检出。
+
 运行 `node buildslip.cjs --demo --zh` 试用六份内置报告。加 `--format json` 可获得结构化输出。示例不会混入命令行的文件、管道或自定义规则。
 
-**两项改动能同时保留吗？** 把 [RowTrail 命令行版](https://github.com/DamienHarry/rowtrail) 放在同一目录。第一条命令输出数值证明，第二条核对分配与最少暂缓数量，检查是否超过允许的两项。
+**两项改动能同时保留吗？** 把 [rowtrail.cjs](https://github.com/DamienHarry/rowtrail/releases/download/v0.1.0/rowtrail.cjs) 放在同一目录。第一条命令输出数值证明，第二条核对分配与最少暂缓数量，检查是否超过允许的两项。
 
 ```sh
 node rowtrail.cjs --merge --example --format proof | node buildslip.cjs --stdin --max-held 2 --check --zh
@@ -218,7 +224,7 @@ node buildslip.cjs examples/tests.json examples/timing.json examples/pixels.json
 ```yaml
 - name: 汇总构建检查
   id: summary
-  uses: DamienHarry/buildslip@4e876bc7958536f8d9425dc2dd503cda39801dec
+  uses: DamienHarry/buildslip@238578073e682894a5a86dcd27c878c0fb407d20
   with:
     reports: |
       reports/lighthouse.json
@@ -234,7 +240,7 @@ node buildslip.cjs examples/tests.json examples/timing.json examples/pixels.json
 
 ```yaml
 - name: Check added lines
-  uses: DamienHarry/buildslip@4e876bc7958536f8d9425dc2dd503cda39801dec
+  uses: DamienHarry/buildslip@238578073e682894a5a86dcd27c878c0fb407d20
   with:
     patch: reports/change.diff
     line_report: reports/lcov.info

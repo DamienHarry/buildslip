@@ -2,11 +2,15 @@
 
 **Turn a pile of CI reports into one pull request summary.** Set limits, spot missing checks and share the numbers without copying paths, URLs or logs.
 
-[Try six reports](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [Why 100% can fail](https://damienharry.github.io/DamienHarry/demos/buildslip/#icu) · [Check a three-way merge](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge) · [Replay six quotes](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag) · [Zero-growth npm update](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm) · [Check added lines](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [中文](./README.zh-CN.md) · [Single-file CLI](#check-a-piped-report) · [Offline HTML](./index.html) · [GitHub Action](#github-action) · [Sample Markdown](./docs/sample.md)
+[Try six reports](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [Pipe a report](#check-a-piped-report) · [GitHub Action](#github-action) · [Sample Markdown](./docs/sample.md) · [中文](./README.zh-CN.md)
+
+**Download v0.1.0**　[buildslip.cjs](https://github.com/DamienHarry/buildslip/releases/download/v0.1.0/buildslip.cjs) · [Offline HTML](https://github.com/DamienHarry/buildslip/releases/download/v0.1.0/buildslip.html) · [Release notes and SHA-256](https://github.com/DamienHarry/buildslip/releases/tag/v0.1.0)
 
 [![BuildSlip shows six checks, four within their limits and two outside. The slow run missed its limit by 180 ms.](./docs/en.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/)
 
 The example build has **93.33% line coverage** and a **93 performance score**. It also lost four clean Playwright checks and added 430 ms to the request span. Change the time limit from 250 to 430. The timing passes at equality and the lost tests remain visible. Remove a required input and the result becomes **Needs review**.
+
+**More examples**　[Why 100% can fail](https://damienharry.github.io/DamienHarry/demos/buildslip/#icu) · [Check a three-way merge](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge) · [Replay six quotes](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag) · [Zero-growth npm update](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm) · [Check added lines](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch)
 
 ## Start with reports you already have
 
@@ -140,9 +144,11 @@ This returns 1. Seven of nine measured additions ran, with two more lines unlist
 
 ## Check a piped report
 
+Download the bundled [buildslip.cjs](https://github.com/DamienHarry/buildslip/releases/download/v0.1.0/buildslip.cjs) for Node.js 22 or 24. Check the [SHA-256 digest](https://github.com/DamienHarry/buildslip/releases/tag/v0.1.0), then open a terminal in the download folder. The script with the same name in the source tree needs the rest of the checkout.
+
 Run `node buildslip.cjs --demo` to review the six synthetic reports. Add `--zh` for Chinese or `--format json` for structured output. The example is isolated from files, pipes and custom limits.
 
-**Can both edits go through?** Put the [RowTrail CLI](https://github.com/DamienHarry/rowtrail) in the same directory as BuildSlip. The first command emits a numerical proof. The second checks the assignment, verifies the minimum loss and compares it with the allowed two holds.
+**Can both edits go through?** Put [rowtrail.cjs](https://github.com/DamienHarry/rowtrail/releases/download/v0.1.0/rowtrail.cjs) in the same directory as BuildSlip. The first command emits a numerical proof. The second checks the assignment, verifies the minimum loss and compares it with the allowed two holds.
 
 ```sh
 node rowtrail.cjs --merge --example --format proof | node buildslip.cjs --stdin --max-held 2 --check
@@ -197,7 +203,7 @@ Place both reports and a **trusted** limits file in the runner workspace first. 
 ```yaml
 - name: Summarize build checks
   id: summary
-  uses: DamienHarry/buildslip@4e876bc7958536f8d9425dc2dd503cda39801dec
+  uses: DamienHarry/buildslip@238578073e682894a5a86dcd27c878c0fb407d20
   with:
     reports: |
       reports/lighthouse.json
@@ -213,7 +219,7 @@ For a patch-only job, provide the two files and a trusted limit such as [this po
 
 ```yaml
 - name: Check added lines
-  uses: DamienHarry/buildslip@4e876bc7958536f8d9425dc2dd503cda39801dec
+  uses: DamienHarry/buildslip@238578073e682894a5a86dcd27c878c0fb407d20
   with:
     patch: reports/change.diff
     line_report: reports/lcov.info
