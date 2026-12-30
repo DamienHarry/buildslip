@@ -3,6 +3,22 @@ const core=BuildSlip,src=SlipInput;
 const pristine="<!doctype html>\n"+document.documentElement.outerHTML+"\n";
 const words={
   tryIcu:["Test translations","检查多语言"],
+  tryWording:["Compare wording","对比文案"],
+  wordingHeading:["Both versions cover 18 / 18","两版都覆盖了 18 / 18"],
+  wordingSub:["Two saved tests miss three crossed switches. Add two mixed settings, then fix the labels.",
+    "两条已有用例漏掉三个接错的开关。先补两条混合设置，再修正文案。"],
+  wordingScopeTitle:["Where did 12 inputs go?","12 种输入去哪了？"],
+  wordingScopeSub:["A library screen loses 12 settings. The remaining 84 look identical. The two versions now cover different inputs.",
+    "取书页少了 12 种设置。其余 84 种的文字都没变，两版对比范围已经不同。"],
+  wordoriginal:["Saved tests","原用例"],wordreviewed:["Add 2 tests","补 2 条"],wordfixed:["Fix labels","修正文案"],wordscope:["Library scope","取书范围"],
+  wordHintoriginal:["All email and all SMS look identical in both versions. Six of eight mixed or uniform settings change text.",
+    "全部邮件或全部短信时文字都相同。八种设置中，六种混合设置的文字有变化。"],
+  wordHintreviewed:["Every change now has a test. The same six settings still produce different text. Check the wording before approving.",
+    "每处变化都能测到了。仍有六种设置显示不同文字。请在通过审查前核对译文。"],
+  wordHintfixed:["All eight settings now give the same text in both versions.",
+    "八种设置的文字现在都一致。"],
+  wordHintscope:["Try changing the limit. A higher allowance cannot recover missing inputs. Review the two projects in PluralDeck.",
+    "试着放宽阈值。调高上限也找不回消失的输入，还要在 PluralDeck 核对两版项目。"],
   icuHeading:["Can 32 / 32 fail?","32 / 32 也会失败？"],
   icuSub:["Narrowing the scope gives six unchanged tests a perfect score. Try editing one case.",
     "缩小范围后，同样六条用例也能全部覆盖。再试试只改一个输入。"],
@@ -62,8 +78,8 @@ const words={
   copy:["Copy Markdown","复制 Markdown"],copied:["Copied","复制成功"],preview:["Preview & export","预览与导出"],
   safe:["Numbers and fixed labels only. Review before sharing.","只保留数值与固定标签，分享前请复核。"],
   privacy:["No uploads or saved inputs.","不上传或保存输入。"],
-  emptyTitle:["Start a review","开始审查"],emptyBody:["Drop up to eleven JSON reports at once, or load a limits file first. Each import replaces the previous reports.",
-    "一起拖入最多十一份 JSON 报告，也可以先载入规则。每次导入会替换整组报告。"],
+  emptyTitle:["Start a review","开始审查"],emptyBody:["Drop up to twelve JSON reports at once, or load a limits file first. Each import replaces the previous reports.",
+    "一起拖入最多十二份 JSON 报告，也可以先载入规则。每次导入会替换整组报告。"],
   formats:["Supported reports","支持的格式"],demo:["Load example","载入示例"],clear:["Clear","清空"],close:["Close","关闭"],
   maximum:["Maximum","上限"],minimum:["Minimum","下限"],invalid:["Check the limits","请核对阈值"],
   invalidTip:["Use a whole number from 0 to ","请输入整数，范围为 0 至 "],
@@ -90,6 +106,7 @@ const words={
   exampleMode:["Sample limits","示例规则"],sourceGuide:["Report formats","报告格式"]
 };
 const helpFormats={
+  wording:["PluralDeck version counts for changes unseen by saved cases","PluralDeck 版本对比统计用于检查用例没有发现的变化"],
   icu:["PluralDeck Counts checks both missed branches and the size of the reachable set","一份 PluralDeck 统计同时核对遗漏数量和可达分支总数"],
   merge:["RowTrail numerical proof from a three-way merge","RowTrail 三方合并导出的数值证明"],
   lag:["LagProof counts with saved versions or values","LagProof 带已保存版本或数值的统计 JSON"],
@@ -103,6 +120,8 @@ const helpFormats={
   coverage:["Istanbul / nyc coverage-summary.json","Istanbul / nyc 的 coverage-summary.json"]
 };
 const formulas={
+  wording:["A change counts once per locale and key. A passing check means the number unseen fits the limit. Review intent and actual text in PluralDeck.",
+    "每种语言的每个键单独统计。达标只说明用例未发现的变化数在限额内。请到 PluralDeck 核对实际文字和修改意图。"],
   icu:["Uses saved or replayed inputs before any suggested edits. Review the actual language and message in PluralDeck.",
     "按当前用例计算，未采用的建议不计入覆盖。请在 PluralDeck 核对具体语言和文案。"],
   reach:["Set a minimum from a trusted run. An unchanged size can hide different branches. Check the domain, messages and locale list in PluralDeck.",
@@ -129,7 +148,7 @@ const formulas={
   coverage:["Covered lines divided by total lines. The percentage is rounded down to two decimals.",
     "已覆盖行数除以总行数，百分数向下取两位小数。"]
 };
-let zh=["#icu-zh","#npm-zh","#lag-zh","#merge-zh"].includes(location.hash)||/^zh/i.test(navigator.language),r=SlipReport.make(zh);
+let zh=["#wording-zh","#icu-zh","#npm-zh","#lag-zh","#merge-zh"].includes(location.hash)||/^zh/i.test(navigator.language),r=SlipReport.make(zh);
 const t=k=>words[k]?words[k][+zh]:r.t(k);
 let reports={},limits={},saved={},editing={},demo=false,changed=false,data=null,loading=false;
 let generation=0,revision=0,copyReset;
@@ -160,7 +179,11 @@ function translate(){
   for(const node of all("[data-aria]")){
     node.title=t(node.dataset.aria);node.setAttribute("aria-label",node.title);
   }
-  if(demo&&reports.icu){
+  if(demo&&reports.wording){
+    const scope=wordingCase==="scope";
+    document.querySelector('[data-t=headline]').textContent=t(scope?"wordingScopeTitle":"wordingHeading");
+    document.querySelector('[data-t=sub]').textContent=t(scope?"wordingScopeSub":"wordingSub");
+  }else if(demo&&reports.icu){
     document.querySelector('[data-t=headline]').textContent=t("icuHeading");
     document.querySelector('[data-t=sub]').textContent=t("icuSub");
   }else if(demo&&reports.merge){
@@ -345,6 +368,46 @@ function mergeGraph(f){
   if(demo)chart.append(el("p","proofHint",t("basis"+proofCase)));
   return chart;
 }
+let wordingCase="original";
+function wordingGraph(f){
+  const chart=el("div","proofGraph wordingGraph");
+  if(demo){
+    const options=el("div","flex proofCases");
+    for(const key of Object.keys(wordingSample.cases)){
+      const node=button("word"+key,"wording-"+key,()=>{
+        if(loading||!demo||!reports.wording||wordingCase===key)return;
+        wordingCase=key;
+        reports=src.group([src.project(wordingSample.cases[key])]);
+        notice();translate();refresh();
+        $("wording-"+key).focus({preventScroll:true});
+      });
+      node.setAttribute("aria-pressed",String(wordingCase===key));
+      node.disabled=loading;
+      options.append(node);
+    }
+    chart.append(options);
+  }
+  const coverage=(n,all)=>all?r.fmt(n)+"/"+r.fmt(all):"—";
+  const head=el("div","spread wordCoverage");
+  head.append(el("span",null,zh?"分支覆盖":"Branch coverage"),
+    el("strong",null,coverage(f.beforeCovered,f.beforeReachable)+" → "+coverage(f.afterCovered,f.afterReachable)));
+  const row=el("div","proofCounts");
+  const cell=(n,label)=>{
+    const node=el("div");node.append(el("strong",null,r.fmt(n)),el("span",null,label));return node;
+  };
+  row.append(cell(f.changed,zh?"有变化":"Changed"),el("span","proofOp","−"),
+    cell(f.seen,zh?"已测出":"Revealed"),el("span","proofOp","="),
+    cell(f.changed-f.seen,zh?"未测出":"Unseen"));
+  chart.append(head,row);
+  const list=[];
+  if(f.inputsRemoved)list.push(zh?"输入减少":"Inputs removed");
+  if(f.inputsAdded)list.push(zh?"输入新增":"Inputs added");
+  if(f.removed)list.push((zh?"移除文案 ":"Messages removed ")+r.fmt(f.removed));
+  if(f.added)list.push((zh?"新增文案 ":"Messages added ")+r.fmt(f.added));
+  if(list.length)chart.append(el("p","wordScope",list.join(" · ")));
+  if(demo)chart.append(el("p","proofHint",t("wordHint"+wordingCase)));
+  return chart;
+}
 let translationCase="narrow";
 function translationGraph(f){
   const chart=el("div","proofGraph icuGraph");
@@ -398,10 +461,11 @@ function updateCard(row,invalid){
   if(row.kind==="npm"&&row.facts.baseline!==undefined){
     tip.prepend(npmGraph(row.facts));
   }
+  if(row.kind==="wording"&&row.facts.changed!==undefined)tip.prepend(wordingGraph(row.facts));
   if(row.kind==="icu"&&row.facts.branches!==undefined)tip.prepend(translationGraph(row.facts));
   if(row.kind==="lag"&&row.facts.best!==undefined)tip.prepend(lagGraph(row.facts));
   if(row.kind==="merge"&&row.facts.decisions!==undefined)tip.prepend(mergeGraph(row.facts));
-  if((row.reasons.length||["npm","lag","merge","icu"].includes(row.kind)&&demo)&&tip.hidden&&!tip.dataset.seen){
+  if((row.reasons.length||["npm","lag","merge","icu","wording"].includes(row.kind)&&demo)&&tip.hidden&&!tip.dataset.seen){
     tip.dataset.seen="1";tip.hidden=false;
     panel.querySelector(".more").setAttribute("aria-expanded","true");
   }
@@ -421,7 +485,8 @@ function refresh(){
   $("open").disabled=$("loadLimits").disabled=$("inspectPatch").disabled=loading;
   $("clear").disabled=empty&&!loading;
   $("stage").hidden=empty;$("empty").hidden=!empty;
-  $("sample").hidden=!demo;$("example").hidden=demo&&!changed&&!reports.patch&&!reports.npm&&!reports.lag&&!reports.merge&&!reports.icu;
+  $("sample").hidden=!demo;$("example").hidden=demo&&!changed&&!reports.patch&&!reports.npm&&!reports.lag&&!reports.merge&&!reports.icu&&!reports.wording;
+  $("tryWording").hidden=loading||!!reports.wording||!demo&&!empty;
   $("tryIcu").hidden=loading||!!reports.icu||!demo&&!empty;
   $("tryMerge").hidden=loading||!!reports.merge||!demo&&!empty;
   $("tryLag").hidden=loading||!!reports.lag||!demo&&!empty;
@@ -468,6 +533,10 @@ function loadDemo(){
   setRun(src.group(sample.files.map(src.project)),core.limits(sample.limits),true);
 }
 
+function loadWordingDemo(){
+  generation++;wordingCase="original";
+  setRun(src.group([src.project(wordingSample.cases.original)]),core.limits(wordingSample.limits),true);
+}
 function loadIcuDemo(){
   generation++;translationCase="narrow";
   setRun(src.group([src.project(icuSample.cases.narrow)]),core.limits(icuSample.limits),true);
@@ -573,6 +642,11 @@ $("lang").onclick=()=>{
   if(loading)notice(t("loadingLabel"));
 };
 $("example").onclick=loadDemo;
+$("tryWording").onclick=()=>{
+  if(loading||(!demo&&(Object.keys(reports).length||Object.keys(limits).length)))return;
+  loadWordingDemo();
+  const label=$("check-wording").querySelector(".more");label.focus();label.scrollIntoView({block:"center"});
+};
 $("tryIcu").onclick=()=>{
   if(loading||(!demo&&(Object.keys(reports).length||Object.keys(limits).length)))return;
   loadIcuDemo();
@@ -625,6 +699,7 @@ document.addEventListener("drop",event=>{
 });
 if(["#npm","#npm-zh"].includes(location.hash))loadNpmDemo();
 else if(["#merge","#merge-zh"].includes(location.hash))loadMergeDemo();
+else if(["#wording","#wording-zh"].includes(location.hash))loadWordingDemo();
 else if(["#icu","#icu-zh"].includes(location.hash))loadIcuDemo();
 else if(["#lag","#lag-zh"].includes(location.hash))loadLagDemo();
 else loadDemo();

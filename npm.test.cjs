@@ -82,13 +82,13 @@ test("partial measurements are validated and never used as the arrival count",()
   a.throws(()=>src.project(v),{code:"invalid"});
 });
 
-test("eleven reports are stable in either order, duplicates and twelfth inputs are rejected",()=>{
-  const names=["tests","timing","pixels","rows","lighthouse","coverage","change/counts","npm","lag","booking.proof","pluraldeck-original"];
+test("twelve reports are stable in either order, duplicates and thirteenth inputs are rejected",()=>{
+  const names=["tests","timing","pixels","rows","lighthouse","coverage","change/counts","npm","lag","booking.proof","pluraldeck-original","wording-original"];
   const items=names.map(name=>src.project(read(name)));
   const rules=core.limits(read("all-limits"));
-  a.equal(src.maxFiles,11);
+  a.equal(src.maxFiles,12);
   const result=core.assess(src.group(items),rules);
-  a.deepEqual(result.counts,{passed:6,over:5,review:1,missing:0,unset:0});
+  a.deepEqual(result.counts,{passed:6,over:6,review:1,missing:0,unset:0});
   a.deepEqual(result,core.assess(src.group([...items].reverse()),rules));
   a.throws(()=>src.group([...items,items.at(-1)]),{code:"size"});
   a.throws(()=>src.group([items.at(-1),items.at(-1)]),{code:"duplicate"});

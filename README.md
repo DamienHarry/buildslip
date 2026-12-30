@@ -29,8 +29,9 @@ A positive margin means room to spare. A negative one is the distance to the lim
 - [LagProof](https://github.com/DamienHarry/lagproof) checks whether saved revisions or values can share one refresh delay. Set `maxUnreproducibleRows` to limit the number left out even at the best delay.
 - [RowTrail three-way merge](https://github.com/DamienHarry/rowtrail/blob/main/docs/merge.md) checks how many edits must be put on hold under one set of constraints. Use a numerical proof with `maxHeldEdits`. This can run alongside a two-table comparison.
 - [PluralDeck](https://github.com/DamienHarry/pluraldeck) supplies a count of missed ICU options and a count of reachable options. Pair `maxMissedBranches` with `minReachableBranches`.
+- [PluralDeck version counts](examples/wording-original.json) check for changed messages unseen by saved tests. Use `maxUnseenMessages`.
 
-Use a single JSON report per kind, 12 MiB each, up to eleven kinds including patch coverage. For the six comparisons above the merge, use their aggregate exports. Raw HARs, screenshots, CSVs, execution traces and Playwright reporter files belong in the respective source tools. For Istanbul, select the `json-summary` reporter. For Lighthouse, select JSON output.
+Use a single JSON report per kind, 12 MiB each, up to twelve kinds including patch coverage. For the six comparisons above the merge, use their aggregate exports. Raw HARs, screenshots, CSVs, execution traces and Playwright reporter files belong in the respective source tools. For Istanbul, select the `json-summary` reporter. For Lighthouse, select JSON output.
 
 ## How can 100% coverage fail?
 
@@ -52,6 +53,26 @@ node buildslip.cjs examples/pluraldeck-fixed.json --limits examples/icu-limits.j
 ```
 
 The first exits 1, the second exits 0. In PluralDeck use **Export → Counts** or redirect the default CLI output to JSON. The check uses saved cases or a CLI replay. Suggested edits count only after you apply them. Keep the original messages and fixtures local. Set both limits from a trusted baseline. A stable count can hide different branches, so review changes in the source catalogs and input domains too.
+
+## Can full coverage hide a change?
+
+[![Both suites reach 18 of 18 ICU branches. Three messages change and none of the changes appears in the two saved cases.](./docs/wording.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/#wording)
+
+[Try the version check](https://damienharry.github.io/DamienHarry/demos/buildslip/#wording). In the [notification screen](https://damienharry.github.io/DamienHarry/demos/pluraldeck/#compare-en), three Chinese messages read the next switch in a cycle. Two saved inputs cover all the branches. Neither input detects the crossed labels.
+
+1. The [initial comparison](examples/wording-original.json) has three changed messages, none seen. A limit of zero fails.
+2. [Add two tests](examples/wording-reviewed.json). Now the saved tests can see all three changes. The limit passes, but six of eight settings still show different text. Check whether the changes are correct.
+3. [Fix the labels](examples/wording-fixed.json). All eight inputs now agree.
+4. [Switch to the library](examples/wording-scope.json). Twelve inputs disappeared. Raising the limit cannot resolve a scope change.
+
+```sh
+node buildslip.cjs examples/wording-original.json --limits examples/wording-limits.json --check
+node buildslip.cjs examples/wording-reviewed.json --limits examples/wording-limits.json --check
+```
+
+The first command exits 1, the second 0. For your project, export **Counts** from PluralDeck's **Compare** tab or use `node pluraldeck.cjs after.json --before before.json`. Supply its `pluraldeck-delta/1` result to BuildSlip and choose `maxUnseenMessages` from 0 to 384. A locale and key count once if their text changes for any shared input, yet remains identical on every comparable test saved in the new version. A change to the permitted input set or the list of locale and key pairs requires review, even if both lists still have the same length.
+
+BuildSlip checks the consistency of the counts. Use PluralDeck and the original catalogs to reproduce them. Detailed reports, fixtures and translation files are rejected. Shared inputs, changed text and exact domain sizes do not appear in BuildSlip exports.
 
 ## How many edits really need to wait?
 
@@ -101,7 +122,7 @@ node buildslip.cjs examples/npm.json --limits examples/npm-limits.json --check
 
 For your own project use **Save counts only → JSON** in OmitMap with a baseline. The CLI equivalent is `node omitmap.cjs current.json --before previous.json --format json`. Keep `--details` off. The default root scope uses all platforms and follows optional and required peer requests, excluding development dependencies. A different scope or missing baseline needs review. A move to another path counts as an arrival. A version change at the same reachable location contributes no new path.
 
-Only actual arrivals count. A hypothetical cut or a limit embedded in an OmitMap report cannot override a BuildSlip limit. [This twelve-check policy](./examples/all-limits.json) and the [test workflow](./.github/workflows/test.yml) show how to combine it with the six landing-page checks, the replay, merge verification, patch coverage and the two localization checks.
+Only actual arrivals count. A hypothetical cut or a limit embedded in an OmitMap report cannot override a BuildSlip limit. [This thirteen-check policy](./examples/all-limits.json) and the [test workflow](./.github/workflows/test.yml) show how to combine it with the six landing-page checks, the replay, merge verification, patch coverage and three localization checks.
 
 ## What did this patch leave untested?
 

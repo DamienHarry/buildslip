@@ -13,7 +13,8 @@ const BuildSlip=(function(input){
     lag:{key:"maxUnreproducibleRows",source:"LagProof",max:100000},
     merge:{key:"maxHeldEdits",source:"RowTrail",max:100000},
     icu:{key:"maxMissedBranches",source:"PluralDeck",max:384},
-    reach:{key:"minReachableBranches",source:"PluralDeck",max:384,min:true,integer:true}
+    reach:{key:"minReachableBranches",source:"PluralDeck",max:384,min:true,integer:true},
+    wording:{key:"maxUnseenMessages",source:"PluralDeck",max:384}
   };
   const kinds=Object.freeze(Object.keys(metrics));
   for(const m of Object.values(metrics))Object.freeze(m);
@@ -73,6 +74,7 @@ const BuildSlip=(function(input){
       const minimum=!!metrics[kind].min;
       const reasons=signal?.reasons.slice()||[];
       let margin=limit===null||value===null?null:Math.round((minimum?value-limit:limit-value)*100)/100;
+      if(kind==="wording"&&reasons.length)margin=null;
       if(kind==="patch"&&signal){
         const {low,high}=signal.facts;
         if(!reasons.length&&limit!==null&&limit>low&&limit<=high)reasons.push("interval");

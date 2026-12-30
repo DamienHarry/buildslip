@@ -1,5 +1,5 @@
 name: BuildSlip
-description: Check eleven types of CI evidence, including ICU branches, merge proofs, price replays and patch coverage. Omit paths from the summary.
+description: Check twelve types of CI evidence, including translation changes, merge proofs, price replays and patch coverage. Omit paths from the summary.
 author: DamienHarry
 branding:
   icon: clipboard

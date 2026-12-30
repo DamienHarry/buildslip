@@ -61,7 +61,7 @@ jobs:
         run: |
           test "$VERDICT" = review
           test "$REVIEW" = 1
-      - name: Check eleven reports against twelve rules
+      - name: Check twelve reports against thirteen rules
         id: all_checks
         uses: ./
         with:
@@ -76,6 +76,7 @@ jobs:
             examples/lag.json
             examples/booking.proof.json
             examples/pluraldeck-original.json
+            examples/wording-original.json
           patch: examples/change/shipping.diff
           line_report: examples/change/current.info
           limits: examples/all-limits.json
@@ -89,5 +90,5 @@ jobs:
         run: |
           test "$VERDICT" = review
           test "$PASSED" = 6
-          test "$OVER" = 5
+          test "$OVER" = 6
           test "$REVIEW" = 1

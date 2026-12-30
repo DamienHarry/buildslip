@@ -16,6 +16,10 @@ function build(){
     cases:Object.fromEntries(["original","narrow","fixed"].map(key=>[key,JSON.parse(read("examples/pluraldeck-"+key+".json"))])),
     limits:JSON.parse(read("examples/icu-limits.json"))
   }).replaceAll("<","\\u003c");
+  const wordingExample=JSON.stringify({
+    cases:Object.fromEntries(["original","reviewed","fixed","scope"].map(key=>[key,JSON.parse(read("examples/wording-"+key+".json"))])),
+    limits:JSON.parse(read("examples/wording-limits.json"))
+  }).replaceAll("<","\\u003c");
   const lagExample=JSON.stringify({report:JSON.parse(read("examples/lag.json")),
     limits:JSON.parse(read("examples/lag-limits.json"))}).replaceAll("<","\\u003c");
   const npmExample=JSON.stringify({report:JSON.parse(read("examples/npm.json")),
@@ -25,7 +29,7 @@ function build(){
   const script=["\n/*\n"+read("LICENSE")+"\n*/","(()=>{",'"use strict";',
     read("src/input.js"),read("src/core.js"),read("src/report.js"),
     read("src/patch/diff.js"),read("src/patch/reports.js"),read("src/patch/engine.js"),
-    "const sample="+sample+";", "const mergeSample="+mergeExample+";", "const icuSample="+icuExample+";", "const npmSample="+npmExample+";", "const lagSample="+lagExample+";", "const patchSample="+patchExample+";",
+    "const sample="+sample+";", "const mergeSample="+mergeExample+";", "const icuSample="+icuExample+";", "const wordingSample="+wordingExample+";", "const npmSample="+npmExample+";", "const lagSample="+lagExample+";", "const patchSample="+patchExample+";",
     read("src/app.js"),read("src/patch/ui.js"),"})();\n"].join("\n");
   const css=read("src/style.css")+"\n"+read("src/patch/panel.css")+"\n"+read("src/proof.css");
   if(/<\/script/i.test(script)||/<\/style/i.test(css))throw Error("Unexpected closing tag.");

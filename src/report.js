@@ -11,6 +11,9 @@ const SlipReport=(function(core){
     patch:["Patch coverage","新增行覆盖率"],
     icu:["Missed ICU branches","漏测的文案分支"],
     reach:["Reachable branches","可达文案分支"],
+    wording:["Unseen text changes","未测出的文案变化"],
+    wordingScope:["Inputs or message identities changed. Compare the scope in PluralDeck.",
+      "输入或语言和键名的组合有变化。请在 PluralDeck 核对范围。"],
     merge:["Minimum held edits","最少暂缓改动"],
     incompatible:["Resolve conflicting choices in the source review.","请回到原始复核中解除冲突的指定。"],
     lag:["Best replay misses","最少未复现笔数"],
@@ -74,6 +77,13 @@ const SlipReport=(function(core){
         case "rows":return zh?fmt(f.changed)+" 行修改，"+fmt(f.added)+" 行新增，"+fmt(f.removed)+" 行删除":
           fmt(f.changed)+" edited, "+fmt(f.added)+" added, "+fmt(f.removed)+" removed";
         case "performance":return zh?"Lighthouse 性能类别，满分 100":"Lighthouse performance out of 100";
+        case "wording":{
+          const add=f.add===f.lower?fmt(f.add):fmt(f.lower)+"–"+fmt(f.add);
+          return zh?fmt(f.messages)+" 条共同文案中有 "+fmt(f.changed)+" 条变化，已有用例能看到 "+
+            fmt(f.seen)+" 条。建议补测 "+add+" 条":
+            fmt(f.changed)+" of "+fmt(f.messages)+" messages changed. Current tests reveal "+
+            fmt(f.seen)+". Suggested additions "+add;
+        }
         case "icu":{
           const bound=(low,high)=>low===high?fmt(high):fmt(low)+"–"+fmt(high);
           const keep=bound(f.keepMin,f.keep),compact=bound(f.compactMin,f.compact);
@@ -129,14 +139,14 @@ const SlipReport=(function(core){
     function explanation(row){
       const notes=[facts(row),...row.reasons.map(t)];
       const f=row.facts;
-      if(f.junitBefore||f.possibleMoves||["patch","npm","lag","merge"].includes(row.kind)&&row.reasons.length)notes[0]+=zh?"。":".";
+      if(f.junitBefore||f.possibleMoves||["patch","npm","lag","merge","wording"].includes(row.kind)&&row.reasons.length)notes[0]+=zh?"。":".";
       if(f.junitBefore){
         notes.push((zh?"JUnit XML 文件数 ":"JUnit XML files ")+fmt(f.junitBefore)+" → "+fmt(f.junitCurrent)+
           (zh?"，报告可能省略重试。":". Retries may be omitted."));
       }
       if(f.possibleMoves)notes.push(zh?"同名移动候选 "+fmt(f.possibleMoves)+" 对，仍按原标识计数。":
         "Possible moves · "+fmt(f.possibleMoves)+". Strict counts still apply.");
-      return notes.join(zh&&(f.junitBefore||f.possibleMoves||row.kind==="npm"||row.kind==="lag"||row.kind==="merge")?"":" ");
+      return notes.join(zh&&(f.junitBefore||f.possibleMoves||row.kind==="npm"||row.kind==="lag"||row.kind==="merge"||row.kind==="wording")?"":" ");
     }
     const headers=["metric","reading","limit","margin","status","detail"].map(t);
     const cells=row=>[metric(row),observed(row),rule(row),delta(row),t(row.state),explanation(row)];

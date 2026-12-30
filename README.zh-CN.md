@@ -29,8 +29,9 @@
 - [LagProof](https://github.com/DamienHarry/lagproof) 核对同一刷新延迟能否复现原来的版本或数值。用 `maxUnreproducibleRows` 限制最佳统一延迟下仍无法复现的笔数。
 - [RowTrail 三方合并](https://github.com/DamienHarry/rowtrail/blob/main/docs/merge.zh-CN.md)检查当前条件下至少要暂缓多少项改动。导入数值证明，设置 `maxHeldEdits`。这项可以与双表对比同时运行。
 - [PluralDeck](https://github.com/DamienHarry/pluraldeck) 统计 ICU 文案的漏测数和可达分支总数。搭配 `maxMissedBranches` 和 `minReachableBranches` 使用。
+- [PluralDeck 版本对比统计](examples/wording-original.json)检查已有用例看不到的文字变化。使用 `maxUnseenMessages`。
 
-含新增行覆盖率在内，最多同时检查十一种报告。每种限一份 JSON，每份不超过 12 MiB。SuiteDelta 到 LagProof 六项使用对应工具的汇总导出。请在原工具处理原始 HAR、截图、表格和 Playwright 执行记录。Istanbul 使用 `json-summary` 报告器，Lighthouse 选择 JSON 输出。
+含新增行覆盖率在内，最多同时检查十二种报告。每种限一份 JSON，每份不超过 12 MiB。SuiteDelta 到 LagProof 六项使用对应工具的汇总导出。请在原工具处理原始 HAR、截图、表格和 Playwright 执行记录。Istanbul 使用 `json-summary` 报告器，Lighthouse 选择 JSON 输出。
 
 ## 覆盖率 100% 为什么还会不达标？
 
@@ -52,6 +53,26 @@ node buildslip.cjs examples/pluraldeck-fixed.json --limits examples/icu-limits.j
 ```
 
 第一条命令退出码为 1，第二条为 0。在 PluralDeck 点「导出 → 统计」，或将命令行默认输出保存为 JSON。统计只计算已保存的用例或命令行回放的结果，建议方案要实际应用后才会生效。请把原文和回放文件留在本地，按可信版本设定两个阈值。数量相同仍可能对应不同分支，请同时审查词典和输入范围的变化。
+
+## 两个版本都覆盖 18/18，会漏掉什么？
+
+[![两版都覆盖 18 个分支。三条文案有变化，原来的两条用例全都没测出来。](./docs/wording-zh.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/#wording-zh)
+
+[打开版本检查](https://damienharry.github.io/DamienHarry/demos/buildslip/#wording-zh)。在[通知偏好页](https://damienharry.github.io/DamienHarry/demos/pluraldeck/#compare-zh)，三条中文提示都读取了下一个开关。两条用例覆盖全部分支，仍然看不出错接。
+
+1. [原用例](examples/wording-original.json)没能发现三条变化。上限设为零时，检查失败。
+2. [补两条用例](examples/wording-reviewed.json)，三条变化都能测到了。检查通过，但八种设置中仍有六种的文字不一致，必须人工判断改动意图。
+3. [修正文案](examples/wording-fixed.json)，八种输入下的文字才全部相同。
+4. [切换到取书页](examples/wording-scope.json)，有 12 种输入消失了。放宽阈值也不能消除范围变化。
+
+```sh
+node buildslip.cjs examples/wording-original.json --limits examples/wording-limits.json --check
+node buildslip.cjs examples/wording-reviewed.json --limits examples/wording-limits.json --check
+```
+
+第一条命令退出码为 1，第二条为 0。使用自己的项目时，在 PluralDeck 的「对比版本」中导出「统计」，也可以运行 `node pluraldeck.cjs after.json --before before.json`。将 `pluraldeck-delta/1` 统计交给 BuildSlip，设置 `maxUnseenMessages` 为 0 到 384 的整数。相同语言和键名下，某种共同输入会显示不同文字，而新版已有用例没有一次显示出这个差异，就计入一条。只要合法输入集合或语言和键名组合有变化，即使总数不变也要另行核对。
+
+BuildSlip 核对统计是否自洽。复现渲染结果仍需使用 PluralDeck 和原词典。这里会拒绝明细、回放文件和词典，导出也不会保留实际输入、真实文字及完整输入规模。
 
 ## 合并时真的要暂缓这么多项吗？
 
@@ -101,7 +122,7 @@ node buildslip.cjs examples/npm.json --limits examples/npm-limits.json --check
 
 使用自己的项目时，在 OmitMap 中同时打开新旧锁文件，在「仅保存统计」中导出 JSON。命令行可用 `node omitmap.cjs current.json --before previous.json --format json`，不要加 `--details`。请使用默认根项目范围，选择所有平台，排除开发依赖，包含可选依赖和必需同级依赖。更改范围或缺少旧版时，检查会提示复核。移动到新目录算一次进入，同一位置只变更版本不计入。
 
-模拟移除不会降低实际进入数。报告自带上限也不会覆盖 BuildSlip 单独载入的规则。可参考[十二项规则](./examples/all-limits.json)和[测试工作流](./.github/workflows/test.yml)，一次检查首页的六项报告、报价回放、合并证明、新增行覆盖率、npm 安装变化和两项多语言检查。
+模拟移除不会降低实际进入数。报告自带上限也不会覆盖 BuildSlip 单独载入的规则。可参考[十三项规则](./examples/all-limits.json)和[测试工作流](./.github/workflows/test.yml)，一次检查首页的六项报告、报价回放、合并证明、新增行覆盖率、npm 安装变化和三项多语言检查。
 
 ## 四个测试全部通过，哪两笔运费没有测到？
 

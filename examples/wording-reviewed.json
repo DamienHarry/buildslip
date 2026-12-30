@@ -1,0 +1,42 @@
+{
+  "format": "pluraldeck-delta/1",
+  "different": true,
+  "scopeChanged": false,
+  "before": {
+    "states": "8",
+    "covered": 18,
+    "reachable": 18,
+    "saved": 2
+  },
+  "after": {
+    "states": "8",
+    "covered": 18,
+    "reachable": 18,
+    "saved": 4
+  },
+  "states": {
+    "shared": "8",
+    "onlyBefore": "0",
+    "onlyAfter": "0",
+    "affected": "6",
+    "groups": 8
+  },
+  "messages": {
+    "shared": 9,
+    "removed": 0,
+    "added": 0,
+    "changed": 3,
+    "unseen": 0,
+    "occurrences": "12"
+  },
+  "tests": {
+    "shared": 4,
+    "showing": 2
+  },
+  "plan": {
+    "add": 0,
+    "lower": 0,
+    "minimal": true,
+    "widest": 0
+  }
+}

@@ -37,4 +37,4 @@ TEST_ENGINE=firefox python browser_test.py
 TEST_ENGINE=webkit python browser_test.py
 ```
 
-These environment assignments use POSIX syntax. Set `CAPTURE_DOCS=1` to regenerate the screenshots. The workflow uses only the local action and verifies its outputs for the original six reports and for all twelve checks together.
+These environment assignments use POSIX syntax. Set `CAPTURE_DOCS=1` to regenerate the screenshots. The workflow uses only the local action and verifies its outputs for the original six reports and for all thirteen checks together. The optional integration test also compares all 256 subsets of eight notification inputs with the version report, then swaps one permitted input on each side to check that the scope change requires review.

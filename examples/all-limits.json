@@ -11,5 +11,6 @@
   "maxUnreproducibleRows": 0,
   "maxHeldEdits": 2,
   "maxMissedBranches": 0,
-  "minReachableBranches": 33
+  "minReachableBranches": 33,
+  "maxUnseenMessages": 0
 }

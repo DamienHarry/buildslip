@@ -17,7 +17,7 @@ test("six independent sources produce four passes and two failures, with shortfa
   const data=core.assess(all(),conf());
   a.deepEqual(data.counts,{passed:4,over:2,review:0,missing:0,unset:0});
   a.equal(data.verdict,"over");
-  a.deepEqual(data.rows.map(v=>v.kind),core.kinds.filter(k=>!["patch","npm","lag","merge","icu","reach"].includes(k)));
+  a.deepEqual(data.rows.map(v=>v.kind),core.kinds.filter(k=>!["patch","npm","lag","merge","icu","reach","wording"].includes(k)));
   a.deepEqual(data.rows.map(v=>v.value),[4,430,540,7,93,93.33]);
   a.deepEqual(data.rows.map(v=>v.margin),[-4,-180,60,3,3,3.33]);
   a.match(render.make().markdown(data),/2,410 → 2,840 ms/);

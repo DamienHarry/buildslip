@@ -2,9 +2,9 @@
 "use strict";
 const SlipInput=(()=>{
   const maxBytes=12*1024*1024;
-  const maxFiles=11;
+  const maxFiles=12;
   const messages={
-    size:["Use up to eleven reports, 12 MiB each. A limits file may be up to 64 KiB.","最多十一份报告，每份不超过 12 MiB。规则文件上限 64 KiB。"],
+    size:["Use up to twelve reports, 12 MiB each. A limits file may be up to 64 KiB.","最多十二份报告，每份不超过 12 MiB。规则文件上限 64 KiB。"],
     mapSize:["Local line map is too large. Export patch counts instead.","本地逐行明细过大，请改用新增行统计。"],
     patchInput:["Check the unified Git patch, coverage report and path prefix.","请核对 Git 差异、覆盖率报告和路径前缀。"],
     file:["Choose readable local files.","请选择可读的本地文件。"],
@@ -52,7 +52,7 @@ const SlipInput=(()=>{
       // Match the independent Python verifier's integer tokens. Strings
       // (including escapes in the format name) are skipped below.
       if(integerProof&&(c==="."||c==="e"||c==="E"))throw new SlipError("proof");
-      if(counts&&(c==="."||(c==="e"||c==="E")&&/[0-9]/.test(text[i-1])))throw new SlipError("invalid");
+      if(counts&&(c==="-"||c==="."||(c==="e"||c==="E")&&/[0-9]/.test(text[i-1])))throw new SlipError("invalid");
       if(c==="{"||c==="["){
         need(stack.length<100,"depth");
         stack.push(c==="["?null:new Set());
@@ -65,7 +65,7 @@ const SlipInput=(()=>{
         if(text[i+1]!==":")continue;
         need(++count<=500_000&&end-start<=65536,"depth");
         const key=JSON.parse(text.slice(start,end)),keys=stack.at(-1);
-        if(limits&&stack.length===1&&["maxMissedBranches","minReachableBranches"].includes(key)){
+        if(limits&&stack.length===1&&["maxMissedBranches","minReachableBranches","maxUnseenMessages"].includes(key)){
           // Preserve the integer token even when JSON.parse rounds a decimal.
           const token=/:\s*[0-9]+\s*[,}]/y;
           token.lastIndex=i+1;need(token.test(text),"policy");
@@ -82,7 +82,7 @@ const SlipInput=(()=>{
       text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
       value=JSON.parse(text);
     }catch{throw new SlipError("json");}
-    uniqueKeys(text,value?.format==="rowtrail-assignment/1",value?.format==="pluraldeck-counts/1",policy);
+    uniqueKeys(text,value?.format==="rowtrail-assignment/1",["pluraldeck-counts/1","pluraldeck-delta/1"].includes(value?.format),policy);
     return value;
   }
 
@@ -426,6 +426,60 @@ const SlipInput=(()=>{
       facts:{languages,messages,saved,covered,reachable,branches,domain,parent,excluded,
         keep:append.added,keepMin:append.lower-saved,compact:compact.cases,compactMin:compact.lower}};
   }
+  // Check aggregate identities only. Verifying the rendered text itself
+  // requires both original catalogs. Do not retain exact input volumes.
+  function wording(v){
+    exact(v,"format different scopeChanged before after states messages tests plan");
+    const {before,after,states:s,messages:m,tests:t,plan:p}=v;
+    const cap=5001n**12n;
+    function volume(value,max=cap){
+      need(typeof value==="string"&&/^(?:0|[1-9][0-9]{0,47})$/.test(value));
+      const n=BigInt(value);
+      need(n<=max);return n;
+    }
+    for(const side of [before,after]){
+      exact(side,"states covered reachable saved");
+      const n=volume(side.states);
+      need(n>0n&&integer(side.saved,512)&&BigInt(side.saved)<=n&&
+        integer(side.reachable,384)&&integer(side.covered,side.reachable)&&
+        (side.covered>0)===(side.saved>0&&side.reachable>0));
+      if(BigInt(side.saved)===n)need(side.covered===side.reachable);
+    }
+    exact(s,"shared onlyBefore onlyAfter affected groups");
+    const both=volume(s.shared),old=volume(s.onlyBefore),now=volume(s.onlyAfter),diff=volume(s.affected);
+    need(both+old===volume(before.states)&&both+now===volume(after.states)&&diff<=both&&
+      integer(s.groups,50000)&&s.groups>0&&BigInt(s.groups)<=both+old+now&&
+      s.groups>=[old,now,diff,both-diff].filter(Boolean).length);
+    exact(m,"shared removed added changed unseen occurrences");
+    const {shared,removed,added,changed,unseen}=m;
+    need(integers(m,"shared removed added changed unseen",384)&&unseen<=changed&&changed<=shared&&
+      shared+removed>0&&shared+added>0&&shared+removed<=384&&shared+added<=384);
+    const scoped=!!(old||now||removed||added);
+    need(v.scopeChanged===scoped&&v.different===(scoped||changed>0)&&(changed>0)===(diff>0n));
+    const occurrences=volume(m.occurrences,cap*384n);
+    need(occurrences>=diff&&occurrences>=BigInt(changed)&&occurrences<=diff*BigInt(changed));
+    exact(t,"shared showing");
+    const seen=changed-unseen;
+    need(integer(t.shared,after.saved)&&integer(t.showing,t.shared)&&
+      BigInt(t.shared)<=both&&BigInt(after.saved-t.shared)<=now&&
+      BigInt(t.showing)<=diff&&BigInt(t.shared-t.showing)<=both-diff&&
+      (t.showing>0)===(seen>0));
+    exact(p,"add lower minimal widest");
+    const {add,lower,minimal,widest}=p;
+    const untested=diff-BigInt(t.showing);
+    need(integers(p,"add lower widest",unseen)&&lower<=add&&minimal===(lower===add)&&
+      BigInt(add)<=untested&&add<=s.groups&&
+      (unseen===0||widest>0&&lower>=Math.ceil(unseen/widest)&&lower<=1+unseen-widest));
+    // An input in the saved suite can show only already-seen changes.
+    // Other inputs expose at most 'widest' of the hidden messages.
+    need(occurrences<=diff*BigInt(seen)+untested*BigInt(widest)&&
+      occurrences>=BigInt(Math.max(seen,t.showing)+unseen)&&
+      BigInt(s.groups)>=BigInt(lower)+BigInt([old,now,both-diff,t.showing].filter(Boolean).length));
+    return {kind:"wording",value:unseen,reasons:scoped?["wordingScope"]:[],
+      facts:{messages:shared,changed,seen,tests:t.shared,showing:t.showing,add,lower,
+        beforeCovered:before.covered,beforeReachable:before.reachable,afterCovered:after.covered,
+        afterReachable:after.reachable,inputsAdded:!!now,inputsRemoved:!!old,added,removed}};
+  }
   function project(v){
     need(object(v),"unknown");
     if(typeof v.schema==="string"&&v.schema.startsWith("lagproof.")){
@@ -438,6 +492,7 @@ const SlipInput=(()=>{
     }
     if(has(v,"format")){
       if(typeof v.format==="string"&&v.format.startsWith("pluraldeck")){
+        if(v.format==="pluraldeck-delta/1")return wording(v);
         need(v.format==="pluraldeck-counts/1","icuDetails");
         return localization(v);
       }

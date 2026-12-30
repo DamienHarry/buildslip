@@ -475,14 +475,16 @@ def main():
         counts={name:json.loads((ROOT/"examples"/("pluraldeck-"+name+".json")).read_bytes())
                 for name in ("original","narrow","fixed")}
         rules=json.loads((ROOT/"examples/icu-limits.json").read_bytes())
-        eleven=ten+[sample(counts["original"],11)]
+        changes={name:json.loads((ROOT/"examples"/("wording-"+name+".json")).read_bytes())
+                 for name in ("original","reviewed","fixed","scope")}
+        twelve=ten+[sample(counts["original"],11),sample(changes["original"],12)]
         get("#limits").set_input_files(ROOT/"examples/all-limits.json")
-        get("#reports").set_input_files(eleven)
-        expect(get("#count")).to_have_text("12")
+        get("#reports").set_input_files(twelve)
+        expect(get("#count")).to_have_text("13")
         data=summary()
         assert data["rows"][:8]==whole["rows"]
-        assert data["counts"]=={"passed":6,"over":5,"review":1,"unset":0,"missing":0}
-        get("#reports").set_input_files(eleven+[eleven[-1]])
+        assert data["counts"]=={"passed":6,"over":6,"review":1,"unset":0,"missing":0}
+        get("#reports").set_input_files(twelve+[twelve[-1]])
         expect(get("#error")).to_be_visible()
         assert summary()==data
         expect(get("#tryIcu")).to_be_hidden()
@@ -550,10 +552,59 @@ def main():
         expect(get(".proofHint")).to_have_count(0)
         assert summary()==baseline
         private()
+        expect(get("#tryWording")).to_be_hidden()
+        click("#clear")
+        click("#tryWording")
+        expect(get("#check-wording .more")).to_be_focused()
+        expect(get(".wordingGraph")).to_be_visible()
+        word_limits=json.loads((ROOT/"examples/wording-limits.json").read_bytes())
+        assert json.loads(save("#getLimits"))==word_limits
+        for choice,state,score in [
+                ("original","over",["3","0","3"]),("reviewed","passed",["3","3","0"]),
+                ("fixed","passed",["0","0","0"]),("scope","review",["0","0","0"])]:
+            click("#wording-"+choice)
+            expect(get("#wording-"+choice)).to_have_attribute("aria-pressed","true")
+            expect(get("#wording-"+choice)).to_be_focused()
+            expect(get(".wordingGraph .proofCounts strong")).to_have_text(score)
+            expect(get("#check-wording")).to_have_attribute("data-state",state)
+            cli=["node","buildslip.cjs","examples/wording-"+choice+".json","--format","json",
+                 "--limits","examples/wording-limits.json"]
+            assert summary()==json.loads(subprocess.check_output(cli,cwd=ROOT))
+            for width in (320,375,540,768,950,1340):
+                fit(width)
+        get("#input-wording").fill("384")
+        expect(get("#check-wording")).to_have_attribute("data-state","review")
+        get("#input-wording").fill("0.1")
+        expect(get("#preview")).to_be_disabled()
+        click("#reset")
+        click("#wording-original")
+        expect(get("#check-wording")).to_have_attribute("data-state","over")
+        click("#lang")
+        expect(get('h1[data-t="headline"]')).to_have_text("Both versions cover 18 / 18")
+        page.goto(ORIGIN+"#wording-zh")
+        page.reload()
+        expect(get("#tip-wording")).to_be_visible()
+        expect(get('h1[data-t="headline"]')).to_have_text("两版都覆盖了 18 / 18")
+        baseline=summary()
+        for value in ({"format":"pluraldeck-changes/1","messages":MARKER},
+                      {**changes["reviewed"],"other":MARKER}):
+            get("#reports").set_input_files(sample(value,13))
+            expect(get("#error")).to_be_visible()
+            assert summary()==baseline
+            private()
+        get("#reports").set_input_files(sample(changes["reviewed"],14))
+        expect(get("#check-wording")).to_have_attribute("data-state","unset")
+        get("#limits").set_input_files(sample(word_limits,15))
+        expect(get("#check-wording")).to_have_attribute("data-state","passed")
+        click("#check-wording .more")
+        expect(get(".wordingGraph")).to_be_visible()
+        expect(get(".proofCases")).to_have_count(0)
+        expect(get(".wordingGraph .proofCounts strong")).to_have_text(["3","3","0"])
+        private()
         assert not problems,problems
         context.close()
         browser.close()
-    print(engine,"OK · twelve checks, patch, merge proofs, ICU coverage and scope, thresholds, privacy, clipboard and three exports")
+    print(engine,"OK · thirteen checks, version comparison, patch, merge proofs, ICU coverage and scope, thresholds, privacy, clipboard and three exports")
 
 
 if __name__=="__main__":

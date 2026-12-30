@@ -318,3 +318,60 @@ console.log(checked+" OmitMap reports · compared arrivals, missing baselines, s
   assert.equal(processReport(counts).value,2);
   console.log("1536 PluralDeck counts · all four outcomes, exact and bounded plans, plus a 45-digit domain.");
 }
+
+// Enumerate every subset of the eight notification settings. Derive
+// expected effects from the three switches, not from the source reports.
+{
+  const pd=source("pluraldeck","core.cjs");
+  const example=name=>pd.decode(Buffer.from(read("pluraldeck",name+".json")));
+  const before=example("alerts.before"),after=example("alerts.after");
+  for(const [name,earlier,later] of [
+    ["original",before,after],["reviewed",before,example("alerts.review")],
+    ["fixed",before,before],["scope",example("locker"),example("locker.narrow")]
+  ]){
+    const delta=pd.compare(earlier,later);
+    assert.deepEqual(pd.deltaSummary(delta),expected("wording-"+name));
+  }
+  const states=[];
+  for(const delivery of ["email","sms"])for(const receipts of ["email","sms"])for(const offers of ["email","sms"])
+    states.push({delivery,receipts,offers});
+  const results={passed:0,over:0,review:0};
+  const missingCounts=Array(4).fill(0);
+  for(let subset=0;subset<256;subset++){
+    const tests=states.filter((_,i)=>subset&(1<<i));
+    const seen=[false,false,false];
+    let showing=0;
+    for(const {delivery,receipts,offers} of tests){
+      if(delivery!==receipts||delivery!==offers)showing++;
+      seen[0]||=delivery!==receipts;
+      seen[1]||=receipts!==offers;
+      seen[2]||=offers!==delivery;
+    }
+    const unseen=seen.filter(x=>!x).length;
+    missingCounts[unseen]++;
+    const d=pd.deltaSummary(pd.compare(before,{...after,tests}));
+    const signal=processReport(d);
+    assert.deepEqual([signal.value,signal.facts.showing,signal.facts.add],[unseen,showing,Math.ceil(unseen/2)]);
+    for(const limit of [0,1,3]){
+      const result=core.assess(input.group([signal]),{wording:limit});
+      assert.equal(result.verdict,unseen<=limit?"passed":"over");
+      results[result.verdict]++;
+    }
+    // Same number of available states on each side, different members.
+    // A relaxed limit must not turn this run green.
+    const lost=states[subset%8],gained=states[(subset+1)%8];
+    const changed=pd.compare({...before,tests:[],exclude:[gained]},
+      {...after,tests:tests.filter(t=>t!==lost),exclude:[lost]});
+    const v=pd.deltaSummary(changed);
+    assert.equal(v.states.onlyBefore,"1");
+    assert.equal(v.states.onlyAfter,"1");
+    assert.equal(v.before.states,v.after.states);
+    const data=core.assess(input.group([processReport(v)]),{wording:384});
+    assert.equal(data.verdict,"review");
+    assert.equal(data.rows[0].margin,null);
+    results.review++;
+  }
+  assert.deepEqual(missingCounts,[216,36,0,4]);
+  assert.deepEqual(results,{passed:724,over:44,review:256});
+  console.log("256 notification suites · 1024 checks including 256 equal-sized scope changes.",results);
+}
