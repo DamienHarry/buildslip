@@ -2,7 +2,7 @@
 
 **Turn a pile of CI reports into one pull request summary.** Set limits, spot missing checks and share the numbers without copying paths, URLs or logs.
 
-[Try six reports](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [Zero-growth npm update](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm) · [Check added lines](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [中文](./README.zh-CN.md) · [Offline HTML](./index.html) · [GitHub Action](#github-action) · [Sample Markdown](./docs/sample.md)
+[Try six reports](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [Replay six quotes](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag) · [Zero-growth npm update](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm) · [Check added lines](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [中文](./README.zh-CN.md) · [Offline HTML](./index.html) · [GitHub Action](#github-action) · [Sample Markdown](./docs/sample.md)
 
 [![BuildSlip shows six checks, four within their limits and two outside. The slow run missed its limit by 180 ms.](./docs/en.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/)
 
@@ -26,8 +26,23 @@ A positive margin means room to spare. A negative one is the distance to the lim
 - [MaskPair](https://github.com/DamienHarry/maskpair) counts changed pixels outside masked regions. Set `maxChangedPixels` and try the [540-pixel change](./examples/pixels.json).
 - [RowTrail](https://github.com/DamienHarry/rowtrail) adds edited, added and removed rows. Set `maxChangedRows` and try the [seven changed rows](./examples/rows.json).
 - [OmitMap](https://github.com/DamienHarry/omitmap) counts newly reachable npm locations. Set `maxNpmArrivals` to cover dependencies that change places with existing ones.
+- [LagProof](https://github.com/DamienHarry/lagproof) checks whether saved revisions or values can share one refresh delay. Set `maxUnreproducibleRows` to limit the number left out even at the best delay.
 
-Use a single JSON report per kind, 12 MiB each, up to eight kinds including patch coverage. For the last five formats use the named aggregate export. Raw HARs, screenshots, CSVs, execution traces and Playwright reporter files belong in the respective source tools. For Istanbul, select the `json-summary` reporter. For Lighthouse, select JSON output.
+Use a single JSON report per kind, 12 MiB each, up to nine kinds including patch coverage. For the last six formats use the named aggregate export. Raw HARs, screenshots, CSVs, execution traces and Playwright reporter files belong in the respective source tools. For Istanbul, select the `json-summary` reporter. For Lighthouse, select JSON output.
+
+## Why does a two-row conflict count as one miss?
+
+[![Four of six quotes match now, five fit the best shared delay, and all six can match individually.](./docs/lag.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag)
+
+[Try price replay](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag) or open [the six quotes in LagProof](https://damienharry.github.io/DamienHarry/demos/lagproof/). The current delay reproduces four quotes. Changing the delay can recover one more. Two of the saved rates conflict, so **at least one** quote stays unmatched for any single delay. Give each quote its own delay and all six are possible.
+
+```sh
+node buildslip.cjs examples/lag.json --limits examples/lag-limits.json --check
+```
+
+The [zero-miss rule](./examples/lag-limits.json) deliberately exits with 1. The reading is `events − maximumMatched`, measured over the supplied grid. The three counts show what retuning can recover, the cost of sharing a delay and how many rows cannot be reproduced even alone. They compare totals. Different delays can match different rows.
+
+Use **Export → Counts JSON** in LagProof, or its default CLI output. BuildSlip accepts only the aggregate format. A replay with no saved column needs review. The limit checks the best fit on the supplied grid. Confirm the time step and comparison mode at the source. A passing result does not identify the delay used in production. To test a specific delay, use LagProof's `--require current`.
 
 ## Both installations contain 19 packages. What changed?
 
@@ -41,7 +56,7 @@ node buildslip.cjs examples/npm.json --limits examples/npm-limits.json --check
 
 For your own project use **Save counts only → JSON** in OmitMap with a baseline. The CLI equivalent is `node omitmap.cjs current.json --before previous.json --format json`. Keep `--details` off. The default root scope uses all platforms and follows optional and required peer requests, excluding development dependencies. A different scope or missing baseline needs review. A move to another path counts as an arrival. A version change at the same reachable location contributes no new path.
 
-Only actual arrivals count. A hypothetical cut or a limit embedded in an OmitMap report cannot override a BuildSlip limit. [This eight-check policy](./examples/all-limits.json) and the [test workflow](./.github/workflows/test.yml) show how to combine it with the six landing-page checks and patch coverage.
+Only actual arrivals count. A hypothetical cut or a limit embedded in an OmitMap report cannot override a BuildSlip limit. [This nine-check policy](./examples/all-limits.json) and the [test workflow](./.github/workflows/test.yml) show how to combine it with the six landing-page checks, the replay and patch coverage.
 
 ## What did this patch leave untested?
 
@@ -92,7 +107,7 @@ Place both reports and a **trusted** limits file in the runner workspace first. 
 ```yaml
 - name: Summarize build checks
   id: summary
-  uses: DamienHarry/buildslip@7a70026be0ce2d56e86b0b029d62e01b73275c5f
+  uses: DamienHarry/buildslip@33ad419dfd9612f281b968602b2725d300b4759e
   with:
     reports: |
       reports/lighthouse.json
@@ -108,7 +123,7 @@ For a patch-only job, provide the two files and a trusted limit such as [this po
 
 ```yaml
 - name: Check added lines
-  uses: DamienHarry/buildslip@7a70026be0ce2d56e86b0b029d62e01b73275c5f
+  uses: DamienHarry/buildslip@33ad419dfd9612f281b968602b2725d300b4759e
   with:
     patch: reports/change.diff
     line_report: reports/lcov.info
@@ -123,4 +138,4 @@ For a patch-only job, provide the two files and a trusted limit such as [this po
 - Performance and line coverage use two decimal places, rounded down. Line coverage is recomputed from `total.lines.covered` and `total.lines.total`. Keep existing test, accessibility and security checks in CI.
 - The browser uses neither storage nor telemetry. Opening the hosted page contacts GitHub Pages. For sensitive inputs, use the downloaded app offline. Exports contain fixed labels, numeric facts and status codes. Counts and timing patterns can still be confidential. Review the preview before sharing.
 
-The [examples](./examples/) are synthetic. The five cross-project comparisons use public examples from the source tools. The performance and coverage inputs are fictional. [Development and integration checks](./CONTRIBUTING.md) · [MIT license](./LICENSE)
+The [examples](./examples/) are synthetic. The six cross-project comparisons use public examples from the source tools. The performance and coverage inputs are fictional. [Development and integration checks](./CONTRIBUTING.md) · [MIT license](./LICENSE)
