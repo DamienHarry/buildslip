@@ -173,7 +173,7 @@ node buildslip.cjs examples/tests.json examples/timing.json examples/pixels.json
 ```yaml
 - name: 汇总构建检查
   id: summary
-  uses: DamienHarry/buildslip@33ad419dfd9612f281b968602b2725d300b4759e
+  uses: DamienHarry/buildslip@3ed0ac39d0169f8a48f7697ae73e3b32928de200
   with:
     reports: |
       reports/lighthouse.json
@@ -189,7 +189,7 @@ node buildslip.cjs examples/tests.json examples/timing.json examples/pixels.json
 
 ```yaml
 - name: Check added lines
-  uses: DamienHarry/buildslip@33ad419dfd9612f281b968602b2725d300b4759e
+  uses: DamienHarry/buildslip@3ed0ac39d0169f8a48f7697ae73e3b32928de200
   with:
     patch: reports/change.diff
     line_report: reports/lcov.info
