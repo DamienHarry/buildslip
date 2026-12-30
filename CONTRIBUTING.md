@@ -5,7 +5,7 @@ Use Node.js 22 or 24. Edit `src/` and regenerate the single HTML file. Only synt
 ```sh
 node build.cjs
 node build.cjs --check
-node --test core.test.cjs cli.test.cjs patch.test.cjs npm.test.cjs lag.test.cjs merge.test.cjs icu.test.cjs
+node --test *.test.cjs
 ```
 
 The shared input layer reduces reports to measurements, numeric context and fixed reason codes. Test each new adapter with unexpected metadata, invalid totals and a sentinel string that must never reach a viewer, report, CLI diagnostic or runner output. Verify exact equality, a missing report, an unset threshold, a marginal failure and an inconclusive report. Check the English and Chinese samples under `docs/` after changing output.
@@ -18,7 +18,10 @@ If you have local, reviewed checkouts of RowTrail, HAR Silhouette, SuiteDelta, M
 
 ```sh
 node integration.cjs --sources ..
+node check-bookings.cjs --rowtrail ../rowtrail
 ```
+
+The booking check needs only the trusted RowTrail checkout. It directly applies every subset of seven edits to the CSV rows and checks room and time uniqueness. Of 128 schedules, 24 are feasible. It then verifies 2,187 combinations of required, held or free edits at eight limits. The last three cases run both standalone CLIs from a new temporary directory.
 
 The integration check recreates the text examples and exercises 300 generated runs, including synthetic images passed directly to the MaskPair core. It also replays 1,056 OmitMap reports with different scopes, simulated removals, byte weights, thresholds and missing baselines. For LagProof it tests 1,920 reports against a separate scan of every historical version over the full range of possible changes. The cases include revision IDs, recurring values, no saved logs and minute and hour grids. To reproduce the screenshot counts in the checked-in example, follow MaskPair’s setup steps, then run `node maskpair.cjs examples/before.png examples/after.png --layout examples/layout.json` from that project. Compare the result to [pixels.json](./examples/pixels.json).
 

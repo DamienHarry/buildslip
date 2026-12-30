@@ -2,7 +2,7 @@
 
 **把多份构建报告整理成一张可以贴进 Pull Request 的检查表。** 既能设置阈值，也能发现本次漏交的检查。汇总中省略文件名、网址、源码和日志。
 
-[试用六份报告](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [满分为何不达标](https://damienharry.github.io/DamienHarry/demos/buildslip/#icu-zh) · [验证三方合并](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge-zh) · [回放六笔报价](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag-zh) · [总数不变的 npm 更新](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm-zh) · [检查新增行](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [English](./README.md) · [单文件离线版](./index.html) · [GitHub Action](#github-action) · [示例 Markdown](./docs/sample.zh-CN.md)
+[单文件命令行](#通过管道核对一份报告) · [试用六份报告](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [满分为何不达标](https://damienharry.github.io/DamienHarry/demos/buildslip/#icu-zh) · [验证三方合并](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge-zh) · [回放六笔报价](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag-zh) · [总数不变的 npm 更新](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm-zh) · [检查新增行](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [English](./README.md) · [单文件离线版](./index.html) · [GitHub Action](#github-action) · [示例 Markdown](./docs/sample.zh-CN.md)
 
 [![BuildSlip 汇总六项检查，四项达标，两项未达标。请求总跨度超过阈值 180 毫秒。](./docs/zh-CN.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/)
 
@@ -158,6 +158,30 @@ node buildslip.cjs --patch examples/change/shipping.diff --line-report examples/
 - 本地选项 `--format line-map` 会显示文件路径、行号与执行名称。请勿把这份明细上传到公开任务摘要。
 
 [手机预览](docs/patch-mobile.png) · [详细格式与上限](docs/patch.md)
+
+## 通过管道核对一份报告
+
+运行 `node buildslip.cjs --demo --zh` 试用六份内置报告。加 `--format json` 可获得结构化输出。示例不会混入命令行的文件、管道或自定义规则。
+
+**两项改动能同时保留吗？** 把 [RowTrail 命令行版](https://github.com/DamienHarry/rowtrail) 放在同一目录。第一条命令输出数值证明，第二条核对分配与最少暂缓数量，检查是否超过允许的两项。
+
+```sh
+node rowtrail.cjs --merge --example --format proof | node buildslip.cjs --stdin --max-held 2 --check --zh
+```
+
+| 在 `--example` 后添加 | 最少暂缓 | 退出码 |
+| --- | ---: | ---: |
+| 不加参数 | 2 | 0 |
+| `--keep 5` | 3 | 1 |
+| `--keep 2 --keep 5` | 无可行方案 | 1 |
+
+在 BuildSlip 一侧使用 `--format json`，可通过 `over` 和 `review` 区分超限和需要人工处理的情况。[独立核验脚本](check-bookings.cjs) 枚举 128 种排班。示例中 7 项改动分别可保留、暂缓或自由选择，在 8 个上限下共 17,496 次判定都能复核。
+
+- `--stdin` 接收一份完整的 UTF-8 JSON 报告，限 12 MiB，可搭配其他文件，合计不超过 12 份。空输入、重复报告或无效证明的退出码为 2。
+- `--max-held 2` 等价于[这份合并规则](examples/merge-limits.json)。多项检查请改用 `--limits 文件名`。把可信规则与待核对的数据分开。
+- Bash 构建脚本中建议设置 `set -o pipefail`，让上游命令的失败也能传递。数值证明仍会透露分配结构，无法单独确认工作簿来源。请在同一个可信任务里从已核对的输入生成证明。
+
+在可信源码目录运行 `node build-cli.cjs --out standalone.cjs` 生成独立文件。使用同一版本源码运行 `node build-cli.cjs --check standalone.cjs` 可核对已有文件，不会执行下载内容。
 
 ## 命令行
 

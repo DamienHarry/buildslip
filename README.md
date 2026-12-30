@@ -2,7 +2,7 @@
 
 **Turn a pile of CI reports into one pull request summary.** Set limits, spot missing checks and share the numbers without copying paths, URLs or logs.
 
-[Try six reports](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [Why 100% can fail](https://damienharry.github.io/DamienHarry/demos/buildslip/#icu) · [Check a three-way merge](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge) · [Replay six quotes](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag) · [Zero-growth npm update](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm) · [Check added lines](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [中文](./README.zh-CN.md) · [Offline HTML](./index.html) · [GitHub Action](#github-action) · [Sample Markdown](./docs/sample.md)
+[Try six reports](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [Why 100% can fail](https://damienharry.github.io/DamienHarry/demos/buildslip/#icu) · [Check a three-way merge](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge) · [Replay six quotes](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag) · [Zero-growth npm update](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm) · [Check added lines](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [中文](./README.zh-CN.md) · [Single-file CLI](#check-a-piped-report) · [Offline HTML](./index.html) · [GitHub Action](#github-action) · [Sample Markdown](./docs/sample.md)
 
 [![BuildSlip shows six checks, four within their limits and two outside. The slow run missed its limit by 180 ms.](./docs/en.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/)
 
@@ -137,6 +137,30 @@ node buildslip.cjs --patch examples/change/shipping.diff --line-report examples/
 ```
 
 This returns 1. Seven of nine measured additions ran, with two more lines unlisted. A minimum of 60% passes, 80% needs review, and 90% fails even if both unknowns were covered. [Read the bounds and prepare your files](docs/patch.md). Use `--format patch` without limits to save only counts. `--format line-map` exposes paths, line numbers and context names for local inspection.
+
+## Check a piped report
+
+Run `node buildslip.cjs --demo` to review the six synthetic reports. Add `--zh` for Chinese or `--format json` for structured output. The example is isolated from files, pipes and custom limits.
+
+**Can both edits go through?** Put the [RowTrail CLI](https://github.com/DamienHarry/rowtrail) in the same directory as BuildSlip. The first command emits a numerical proof. The second checks the assignment, verifies the minimum loss and compares it with the allowed two holds.
+
+```sh
+node rowtrail.cjs --merge --example --format proof | node buildslip.cjs --stdin --max-held 2 --check
+```
+
+| After `--example` | Minimum held | Exit |
+| --- | ---: | ---: |
+| No extra flags | 2 | 0 |
+| `--keep 5` | 3 | 1 |
+| `--keep 2 --keep 5` | No feasible plan | 1 |
+
+Use `--format json` on the BuildSlip side to distinguish `over` from `review`. The [independent check](check-bookings.cjs) enumerates 128 possible schedules. For this example, every combination of seven keep/hold/free choices and eight limits agrees with the assignment proofs.
+
+- `--stdin` accepts one complete UTF-8 JSON report up to 12 MiB. It counts toward the 12-file limit. It can accompany other report files. Empty input, duplicate reports and invalid proofs exit 2.
+- `--max-held 2` is shorthand for [this merge policy](examples/merge-limits.json). Use `--limits FILE` for a multi-check policy. Keep trusted limits separate from report data.
+- In Bash CI, set `set -o pipefail` so an upstream failure also fails the pipeline. The proof reveals assignment structure. A valid proof alone cannot tie it to the intended workbook. Generate it from the reviewed inputs in the same trusted job.
+
+Rebuild the CLI with `node build-cli.cjs --out standalone.cjs` in a trusted source checkout. To compare an existing file without running it, use `node build-cli.cjs --check standalone.cjs` at its matching tag.
 
 ## Command line
 
