@@ -1,5 +1,5 @@
 "use strict";
-// Optional. Runs the source code in five explicitly supplied local checkouts.
+// Optional. Runs the source code in six explicitly supplied local checkouts.
 // Use only a directory containing checkouts you reviewed and trust.
 const fs=require("node:fs"),path=require("node:path");
 const assert=require("node:assert/strict");
@@ -125,3 +125,70 @@ for(const tree of trees){
 }
 assert.equal(checked,1056);
 console.log(checked+" OmitMap reports · compared arrivals, missing baselines, simulations and scope changes.");
+
+// Count on each side independently. Histories are small on purpose, so a
+// scan of every revision on every clock tick is a useful second algorithm.
+{
+  const tables=source("lagproof","src/tables.js"),lag=source("lagproof","src/replay.js");
+  const summarize=source("lagproof","src/report.js");
+  const table=name=>tables.parse(read("lagproof",name+".csv"),"comma");
+  const original=lag.plan(lag.prepare(table("events"),table("history"),{numeric:true}),60000);
+  assert.deepEqual(summarize.counts(original,lag.snapshot(original,0)),expected("lag"));
+  const date=minute=>new Date(Date.UTC(2026,0,1,0,minute)).toISOString();
+  const stamp=arr=>arr.map(x=>x.join(",")).join("\n");
+  let reports=0;
+  const outcomes={passed:0,over:0,review:0};
+  for(let k=0;k<160;k++){
+    const history=[];
+    for(let i=0;i<18;i++){
+      const entity="local-"+rnd(4);
+      // A repeated effective date is possible. Keep distinct availability
+      // so no two wire records have an indistinguishable timestamp pair.
+      history.push({entity,effective:rnd(12)-6,available:i-4,revision:"id-"+i,value:String(rnd(4)+1)});
+    }
+    const events=Array.from({length:1+rnd(18)},(_,i)=>{
+      const pick=history[rnd(history.length)];
+      return {id:"row-"+i,entity:rnd(6)?pick.entity:"local-none",when:rnd(10)-3,
+        revision:rnd(4)?pick.revision:"",value:rnd(6)?pick.value:""};
+    });
+    const h=tables.parse(stamp([["entity","effective_at","available_at","revision","value"],
+      ...history.map(r=>[r.entity,date(r.effective),date(r.available),r.revision,r.value])]),"comma");
+    const e=tables.parse(stamp([["event_id","entity","decision_at","used_revision","used_value"],
+      ...events.map(r=>[r.id,r.entity,date(r.when),r.revision,r.value])]),"comma");
+    const winners=events.map(event=>{
+      const choices=history.filter(h=>h.entity===event.entity&&h.effective<=event.when)
+        .sort((x,y)=>y.effective-x.effective||y.available-x.available);
+      return delay=>choices.find(h=>h.available<=event.when+delay);
+    });
+    for(const mode of ["none","revision","value"]){
+      const data=lag.prepare(e,h,{mode,numeric:!!(k%2)});
+      for(const minutes of [1,60]){
+        const step=60000*minutes,model=lag.plan(data,step);
+        // The last update can arrive at most 16 minutes after an event.
+        const ticks=minutes===1?Array.from({length:18},(_,i)=>i):[0,60];
+        const hits=ticks.map(delay=>events.map((event,i)=>(winners[i](delay)?.[mode]??"")===event[mode]));
+        const count=arr=>arr.filter(Boolean).length;
+        const best=Math.max(...hits.map(count)),possible=events.filter((_,i)=>hits.some(a=>a[i])).length;
+        for(const current of [0,ticks.length-1]){
+          const report=summarize.counts(model,lag.snapshot(model,ticks[current]*60000));
+          const signal=processReport(report);
+          const summary=core.assess(input.group([signal]),{lag:k%4});
+          if(mode==="none"){
+            assert.equal(summary.verdict,"review");assert.equal(signal.value,null);
+          }else{
+            assert.equal(signal.facts.best,best);
+            assert.equal(signal.facts.possible,possible);
+            assert.equal(signal.facts.matched,count(hits[current]));
+            assert.equal(signal.value,events.length-best);
+            assert.equal(summary.verdict,events.length-best>k%4?"over":"passed");
+          }
+          assert.doesNotMatch(JSON.stringify(summary),/id-|row-|local-|delayMs|available|2026-/);
+          outcomes[summary.verdict]++;reports++;
+        }
+      }
+    }
+  }
+  assert.equal(reports,1920);
+  assert.ok(Object.values(outcomes).every(n=>n>0));
+  console.log(reports+" LagProof reports · independent snapshots and best delays.",outcomes);
+}

@@ -61,7 +61,7 @@ jobs:
         run: |
           test "$VERDICT" = review
           test "$REVIEW" = 1
-      - name: Check all eight sources together
+      - name: Check all nine sources together
         id: all_checks
         uses: ./
         with:
@@ -73,11 +73,12 @@ jobs:
             examples/lighthouse.json
             examples/coverage.json
             examples/npm.json
+            examples/lag.json
           patch: examples/change/shipping.diff
           line_report: examples/change/current.info
           limits: examples/all-limits.json
           language: zh-CN
-      - name: Verify arrivals count even with zero growth
+      - name: Check for replay misses and arrivals at zero net growth
         env:
           VERDICT: ${{ steps.all_checks.outputs.verdict }}
           PASSED: ${{ steps.all_checks.outputs.passed }}
@@ -86,5 +87,5 @@ jobs:
         run: |
           test "$VERDICT" = review
           test "$PASSED" = 4
-          test "$OVER" = 3
+          test "$OVER" = 4
           test "$REVIEW" = 1

@@ -82,13 +82,13 @@ test("partial measurements are validated and never used as the arrival count",()
   a.throws(()=>src.project(v),{code:"invalid"});
 });
 
-test("eight kinds are stable in either order, duplicate and ninth inputs are rejected",()=>{
-  const names=["tests","timing","pixels","rows","lighthouse","coverage","change/counts","npm"];
+test("nine kinds are stable in either order, duplicates and tenth inputs are rejected",()=>{
+  const names=["tests","timing","pixels","rows","lighthouse","coverage","change/counts","npm","lag"];
   const items=names.map(name=>src.project(read(name)));
-  const rules=core.limits({...read("limits"),minPatchCoverage:80,maxNpmArrivals:0});
-  a.equal(src.maxFiles,8);
+  const rules=core.limits(read("all-limits"));
+  a.equal(src.maxFiles,9);
   const result=core.assess(src.group(items),rules);
-  a.deepEqual(result.counts,{passed:4,over:3,review:1,missing:0,unset:0});
+  a.deepEqual(result.counts,{passed:4,over:4,review:1,missing:0,unset:0});
   a.deepEqual(result,core.assess(src.group([...items].reverse()),rules));
   a.throws(()=>src.group([...items,items.at(-1)]),{code:"size"});
   a.throws(()=>src.group([items.at(-1),items.at(-1)]),{code:"duplicate"});

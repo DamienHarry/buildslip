@@ -7,5 +7,6 @@
   "minPerformance": 90,
   "minLineCoverage": 90,
   "minPatchCoverage": 80,
-  "maxNpmArrivals": 0
+  "maxNpmArrivals": 0,
+  "maxUnreproducibleRows": 0
 }

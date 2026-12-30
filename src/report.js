@@ -9,6 +9,8 @@ const SlipReport=(function(core){
     performance:["Performance","性能评分"],
     coverage:["Line coverage","行覆盖率"],
     patch:["Patch coverage","新增行覆盖率"],
+    lag:["Best replay misses","最少未复现笔数"],
+    lagLog:["Re-export counts with a saved revision or value column.","请加入原来保存的版本或数值列，再导出统计。"],
     npm:["New npm locations","新进入的 npm 位置"],
     npmBaseline:["Compare two lockfiles to count arrivals.","请先对比两份锁文件，才能计算新进入的位置。"],
     npmScope:["Use the default root scope across all platforms, excluding dev and including optional and required peers.",
@@ -68,6 +70,16 @@ const SlipReport=(function(core){
         case "rows":return zh?fmt(f.changed)+" 行修改，"+fmt(f.added)+" 行新增，"+fmt(f.removed)+" 行删除":
           fmt(f.changed)+" edited, "+fmt(f.added)+" added, "+fmt(f.removed)+" removed";
         case "performance":return zh?"Lighthouse 性能类别，满分 100":"Lighthouse performance out of 100";
+        case "lag":{
+          const n=fmt(f.events);
+          if(f.best===undefined)return zh?n+" 笔记录":n+" events";
+          const step={1:"ms",1000:"s",60000:"min",3600000:"h"}[f.gridMs];
+          const mode=f.byValue?(f.decimal?(zh?"金额":"decimal values"):(zh?"原文":"text values")):(zh?"版本":"revisions");
+          return zh?"按"+mode+"核对 "+n+" 笔，步长 1 "+step+"。当前吻合 "+fmt(f.matched)+
+            " 笔，统一延迟最多 "+fmt(f.best)+" 笔，分别选延迟可达 "+fmt(f.possible)+" 笔":
+            n+" events by "+mode+", 1 "+step+" steps. "+fmt(f.matched)+" matched now, "+
+            fmt(f.best)+" at best with one delay, "+fmt(f.possible)+" with separate delays";
+        }
         case "npm":{
           if(f.baseline===undefined)return zh?fmt(f.current)+" 个可达位置":fmt(f.current)+" reachable";
           const dev=f.promoted===undefined?"":(zh?"，其中 "+fmt(f.promoted)+" 个从开发转入":" ("+fmt(f.promoted)+" from dev)");
@@ -92,14 +104,14 @@ const SlipReport=(function(core){
     function explanation(row){
       const notes=[facts(row),...row.reasons.map(t)];
       const f=row.facts;
-      if(f.junitBefore||f.possibleMoves||["patch","npm"].includes(row.kind)&&row.reasons.length)notes[0]+=zh?"。":".";
+      if(f.junitBefore||f.possibleMoves||["patch","npm","lag"].includes(row.kind)&&row.reasons.length)notes[0]+=zh?"。":".";
       if(f.junitBefore){
         notes.push((zh?"JUnit XML 文件数 ":"JUnit XML files ")+fmt(f.junitBefore)+" → "+fmt(f.junitCurrent)+
           (zh?"，报告可能省略重试。":". Retries may be omitted."));
       }
       if(f.possibleMoves)notes.push(zh?"同名移动候选 "+fmt(f.possibleMoves)+" 对，仍按原标识计数。":
         "Possible moves · "+fmt(f.possibleMoves)+". Strict counts still apply.");
-      return notes.join(zh&&(f.junitBefore||f.possibleMoves||row.kind==="npm")?"":" ");
+      return notes.join(zh&&(f.junitBefore||f.possibleMoves||row.kind==="npm"||row.kind==="lag")?"":" ");
     }
     const headers=["metric","reading","limit","margin","status","detail"].map(t);
     const cells=row=>[metric(row),observed(row),rule(row),delta(row),t(row.state),explanation(row)];

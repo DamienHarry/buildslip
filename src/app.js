@@ -2,6 +2,10 @@ const $=id=>document.getElementById(id),all=s=>Array.from(document.querySelector
 const core=BuildSlip,src=SlipInput;
 const pristine="<!doctype html>\n"+document.documentElement.outerHTML+"\n";
 const words={
+  tryLag:["Try price replay","试用报价回放"],
+  lagHeading:["Can one delay fit all six?","统一延迟能复现几笔报价？"],
+  lagSub:["Six quotes can each be replayed. Only five fit the same refresh delay.",
+    "6 笔报价逐笔都能复现。所有订单按相同的延迟刷新时，最多能复现 5 笔。"],
   tryNpm:["Try the npm example","试用 npm 示例"],
   npmHeading:["How did 19 stay 19?","为什么总数还是 19？"],
   npmSub:["Two arrived from dev. Two left. Net growth was zero.",
@@ -22,8 +26,8 @@ const words={
   copy:["Copy Markdown","复制 Markdown"],copied:["Copied","复制成功"],preview:["Preview & export","预览与导出"],
   safe:["Numbers and fixed labels only. Review before sharing.","只保留数值与固定标签，分享前请复核。"],
   privacy:["No uploads or saved inputs.","不上传或保存输入。"],
-  emptyTitle:["Start a review","开始审查"],emptyBody:["Drop up to eight JSON reports at once, or load a limits file first. Each import replaces the previous reports.",
-    "一起拖入最多八份 JSON 报告，也可以先载入规则。每次导入会替换整组报告。"],
+  emptyTitle:["Start a review","开始审查"],emptyBody:["Drop up to nine JSON reports at once, or load a limits file first. Each import replaces the previous reports.",
+    "一起拖入最多九份 JSON 报告，也可以先载入规则。每次导入会替换整组报告。"],
   formats:["Supported reports","支持的格式"],demo:["Load example","载入示例"],clear:["Clear","清空"],close:["Close","关闭"],
   maximum:["Maximum","上限"],minimum:["Minimum","下限"],invalid:["Check the limits","请核对阈值"],
   invalidTip:["Use a whole number from 0 to ","请输入整数，范围为 0 至 "],
@@ -50,6 +54,7 @@ const words={
   exampleMode:["Sample limits","示例规则"],sourceGuide:["Report formats","报告格式"]
 };
 const helpFormats={
+  lag:["LagProof counts with saved versions or values","LagProof 带已保存版本或数值的统计 JSON"],
   npm:["OmitMap counts from two locks using the default scope","OmitMap 默认范围下的双锁文件统计"],
   tests:["SuiteDelta summary","SuiteDelta 汇总"],
   timing:["HAR Silhouette comparison JSON","HAR Silhouette 两次对比 JSON"],
@@ -60,6 +65,8 @@ const helpFormats={
   coverage:["Istanbul / nyc coverage-summary.json","Istanbul / nyc 的 coverage-summary.json"]
 };
 const formulas={
+  lag:["Use one delay across all events. Subtract the best matching count on this grid from the total. Check the grid and match mode in LagProof. A fit does not prove which delay was used.",
+    "所有记录共用一个延迟。实测值等于总数减去该步长下最多能吻合的笔数。请在 LagProof 核对步长和匹配方式。能够复现也无法证明实际采用了该延迟。"],
   npm:["Every newly reachable directory counts once. A move adds an arrival. A version change at the same location does not. Simulated removals do not lower the reading.",
     "每个新进入范围的目录记一次。移动位置计作一次进入，原位置只升级版本不计入。模拟移除不会降低实测值。"],
   junit:["Previously reported passes that changed or disappeared. Check your reporter and filters before raising the limit.","统计原本通过、现在变化或消失的检查。请在调高阈值前核对报告器和筛选条件。"],
@@ -78,7 +85,7 @@ const formulas={
   coverage:["Covered lines divided by total lines. The percentage is rounded down to two decimals.",
     "已覆盖行数除以总行数，百分数向下取两位小数。"]
 };
-let zh=location.hash==="#npm-zh"||/^zh/i.test(navigator.language),r=SlipReport.make(zh);
+let zh=["#npm-zh","#lag-zh"].includes(location.hash)||/^zh/i.test(navigator.language),r=SlipReport.make(zh);
 const t=k=>words[k]?words[k][+zh]:r.t(k);
 let reports={},limits={},saved={},editing={},demo=false,changed=false,data=null,loading=false;
 let generation=0,revision=0,copyReset;
@@ -109,7 +116,10 @@ function translate(){
   for(const node of all("[data-aria]")){
     node.title=t(node.dataset.aria);node.setAttribute("aria-label",node.title);
   }
-  if(demo&&reports.npm){
+  if(demo&&reports.lag){
+    document.querySelector('[data-t=headline]').textContent=t("lagHeading");
+    document.querySelector('[data-t=sub]').textContent=t("lagSub");
+  }else if(demo&&reports.npm){
     document.querySelector('[data-t=headline]').textContent=t("npmHeading");
     document.querySelector('[data-t=sub]').textContent=t("npmSub");
   }
@@ -202,6 +212,47 @@ function npmGraph(f){
   }
   return chart;
 }
+// Aggregate bars use one denominator. They do not claim that matching
+// populations at different delays contain the same individual rows.
+function lagGraph(f){
+  const chart=el("div","lagGraph");
+  const rows=[
+    [zh?"当前延迟":"Current delay",f.matched],
+    [zh?"最佳统一延迟":"Best shared delay",f.best],
+    [zh?"逐笔自选延迟":"Separate delays",f.possible]
+  ];
+  for(const [index,[title,n]] of rows.entries()){
+    const line=el("div","lagLedger");
+    const track=el("div","lagTrack");
+    track.setAttribute("aria-hidden","true");
+    const add=(value,cls)=>{
+      if(!value)return;
+      const cell=el("span",cls);
+      cell.style.width=String(value/f.events*100)+"%";track.append(cell);
+    };
+    if(f.events<=30){
+      for(let i=0;i<f.events;i++)add(1,i<n?"hit":"miss");
+    }else{
+      add(n,"hit");add(f.events-n,"miss");
+    }
+    line.append(el("span",null,title),track,el("b",null,r.fmt(n)+" / "+r.fmt(f.events)));
+    if(index===1)line.classList.add("target");
+    chart.append(line);
+  }
+  const details=el("div","lagSplit");
+  const diff=f.best-f.matched,gap=f.possible-f.best,never=f.events-f.possible;
+  for(const [n,title] of [
+    [diff,zh?"调整延迟可多复现":"Gain by retuning"],
+    [gap,zh?"统一延迟少复现":"Lost with one delay"],
+    [never,zh?"单独也无法复现":"Impossible alone"]
+  ]){
+    const cell=el("div");
+    cell.append(el("strong",null,r.fmt(n)),el("span",null,title));
+    details.append(cell);
+  }
+  chart.append(details);
+  return chart;
+}
 function updateCard(row,invalid){
   const panel=$("check-"+row.kind);
   const state=invalid?"invalid":row.state;
@@ -213,7 +264,8 @@ function updateCard(row,invalid){
   if(row.kind==="npm"&&row.facts.baseline!==undefined){
     tip.prepend(npmGraph(row.facts));
   }
-  if((row.reasons.length||row.kind==="npm"&&demo)&&tip.hidden&&!tip.dataset.seen){
+  if(row.kind==="lag"&&row.facts.best!==undefined)tip.prepend(lagGraph(row.facts));
+  if((row.reasons.length||["npm","lag"].includes(row.kind)&&demo)&&tip.hidden&&!tip.dataset.seen){
     tip.dataset.seen="1";tip.hidden=false;
     panel.querySelector(".more").setAttribute("aria-expanded","true");
   }
@@ -233,7 +285,8 @@ function refresh(){
   $("open").disabled=$("loadLimits").disabled=$("inspectPatch").disabled=loading;
   $("clear").disabled=empty&&!loading;
   $("stage").hidden=empty;$("empty").hidden=!empty;
-  $("sample").hidden=!demo;$("example").hidden=demo&&!changed&&!reports.patch&&!reports.npm;
+  $("sample").hidden=!demo;$("example").hidden=demo&&!changed&&!reports.patch&&!reports.npm&&!reports.lag;
+  $("tryLag").hidden=loading||!!reports.lag||!demo&&!empty;
   $("tryNpm").hidden=loading||!!reports.npm||!demo&&!empty;
   if(empty){
     data=null;
@@ -277,6 +330,10 @@ function loadDemo(){
   setRun(src.group(sample.files.map(src.project)),core.limits(sample.limits),true);
 }
 
+function loadLagDemo(){
+  generation++;
+  setRun(src.group([src.project(lagSample.report)]),core.limits(lagSample.limits),true);
+}
 function loadNpmDemo(){
   generation++;
   setRun(src.group([src.project(npmSample.report)]),core.limits(npmSample.limits),true);
@@ -370,6 +427,11 @@ $("lang").onclick=()=>{
   if(loading)notice(t("loadingLabel"));
 };
 $("example").onclick=loadDemo;
+$("tryLag").onclick=()=>{
+  if(loading||(!demo&&(Object.keys(reports).length||Object.keys(limits).length)))return;
+  loadLagDemo();
+  const label=$("check-lag").querySelector(".more");label.focus();label.scrollIntoView({block:"center"});
+};
 $("tryNpm").onclick=()=>{
   if(loading||(!demo&&(Object.keys(reports).length||Object.keys(limits).length)))return;
   loadNpmDemo();
@@ -405,4 +467,6 @@ document.addEventListener("drop",event=>{
   if(!$("patchPage").hidden)patchDesk.load([...event.dataTransfer.files]);
   else load([...event.dataTransfer.files]);
 });
-if(["#npm","#npm-zh"].includes(location.hash))loadNpmDemo();else loadDemo();
+if(["#npm","#npm-zh"].includes(location.hash))loadNpmDemo();
+else if(["#lag","#lag-zh"].includes(location.hash))loadLagDemo();
+else loadDemo();

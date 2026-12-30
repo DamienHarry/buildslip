@@ -7,7 +7,7 @@ const patchCover=require("./src/patch/engine.js");
 const help=[
   "Usage: node buildslip.cjs [REPORT.json ...] [options]",
   "",
-  "Read up to eight JSON reports. No network, package install or GitHub login.",
+  "Read up to nine JSON reports. No network, package install or GitHub login.",
   "  --limits FILE        Trusted BuildSlip limits, separate from report inputs",
   "  --format TYPE        markdown (default), json, html or limits",
   "  --patch FILE         Complete unified Git diff (text)",

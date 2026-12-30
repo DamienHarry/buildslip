@@ -8,6 +8,8 @@ function build(){
   const files=names.map(n=>JSON.parse(read("examples/"+n+".json")));
   const limits=JSON.parse(read("examples/limits.json"));
   const sample=JSON.stringify({files,limits}).replaceAll("<","\\u003c");
+  const lagExample=JSON.stringify({report:JSON.parse(read("examples/lag.json")),
+    limits:JSON.parse(read("examples/lag-limits.json"))}).replaceAll("<","\\u003c");
   const npmExample=JSON.stringify({report:JSON.parse(read("examples/npm.json")),
     limits:JSON.parse(read("examples/npm-limits.json"))}).replaceAll("<","\\u003c");
   const patchExample=JSON.stringify({diff:read("examples/change/shipping.diff")+"\n",
@@ -15,7 +17,7 @@ function build(){
   const script=["\n/*\n"+read("LICENSE")+"\n*/","(()=>{",'"use strict";',
     read("src/input.js"),read("src/core.js"),read("src/report.js"),
     read("src/patch/diff.js"),read("src/patch/reports.js"),read("src/patch/engine.js"),
-    "const sample="+sample+";", "const npmSample="+npmExample+";", "const patchSample="+patchExample+";",
+    "const sample="+sample+";", "const npmSample="+npmExample+";", "const lagSample="+lagExample+";", "const patchSample="+patchExample+";",
     read("src/app.js"),read("src/patch/ui.js"),"})();\n"].join("\n");
   const css=read("src/style.css")+"\n"+read("src/patch/panel.css");
   if(/<\/script/i.test(script)||/<\/style/i.test(css))throw Error("Unexpected closing tag.");

@@ -1,0 +1,25 @@
+{
+  "schema": "lagproof.counts.v1",
+  "mode": "revision",
+  "decimal": true,
+  "gridMs": 60000,
+  "delayMs": 0,
+  "events": 6,
+  "revisions": 12,
+  "saved": {
+    "matched": 4,
+    "individuallyPossible": 6,
+    "maximumMatched": 5,
+    "bestWindows": 2,
+    "common": false,
+    "conflictRows": 2
+  },
+  "hindsight": {
+    "missingAtReplay": 0,
+    "missingAtBoth": 0,
+    "lateFirstMatch": 0,
+    "valueChanged": 2,
+    "revisionOnly": 2,
+    "stable": false
+  }
+}

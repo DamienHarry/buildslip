@@ -2,9 +2,9 @@
 "use strict";
 const SlipInput=(()=>{
   const maxBytes=12*1024*1024;
-  const maxFiles=8;
+  const maxFiles=9;
   const messages={
-    size:["Use up to eight reports, 12 MiB each. A limits file may be up to 64 KiB.","最多八份报告，每份不超过 12 MiB。规则文件上限 64 KiB。"],
+    size:["Use up to nine reports, 12 MiB each. A limits file may be up to 64 KiB.","最多九份报告，每份不超过 12 MiB。规则文件上限 64 KiB。"],
     mapSize:["Local line map is too large. Export patch counts instead.","本地逐行明细过大，请改用新增行统计。"],
     patchInput:["Check the unified Git patch, coverage report and path prefix.","请核对 Git 差异、覆盖率报告和路径前缀。"],
     file:["Choose readable local files.","请选择可读的本地文件。"],
@@ -12,6 +12,8 @@ const SlipInput=(()=>{
     depth:["This JSON exceeds the nesting or field limit.","JSON 超过嵌套或字段数量限制。"],
     repeated:["Repeated JSON keys can change a result. Use an unambiguous export.","JSON 中的重复键可能改变结果，请重新导出。"],
     unknown:["Unsupported report. Use Lighthouse, Istanbul or a supported aggregate export.","未识别的报告。请使用 Lighthouse、Istanbul 或支持的汇总导出。"],
+    lagDetails:["Use the LagProof counts export. Leave the detailed report and source tables local.",
+      "请使用 LagProof 的统计 JSON。将逐行报告和原始表格留在本机。"],
     npmDetails:["Export counts from OmitMap without --details. Keep private package paths local.",
       "请使用 OmitMap 的统计 JSON，命令行导出时去掉 --details，保留私有路径在本机。"],
     invalid:["The measurements or totals disagree. Check the original report.","测量值或总数不一致，请核对原报告。"],
@@ -195,14 +197,54 @@ const SlipInput=(()=>{
     if(v.unmatchedFiles)reasons.push("fileGap");
     return {kind:"patch",value:pct(v.covered,measured),facts,reasons};
   }
+  function exact(obj,names){
+    const keys=names.split(" ");
+    need(object(obj)&&Object.keys(obj).length===keys.length&&keys.every(k=>has(obj,k)));
+  }
+
+  // At most one common delay is allowed. A missing log is not evidence that
+  // no rows were missed. Drop actual delays, timestamps, IDs and amounts.
+  function lag(v){
+    exact(v,"schema mode decimal gridMs delayMs events revisions saved hindsight");
+    const {events:n,revisions,mode,gridMs,delayMs,saved:s,hindsight:h}=v;
+    need(["none","value","revision"].includes(mode)&&typeof v.decimal==="boolean"&&
+      integer(n,100000)&&n>0&&integer(revisions,100000)&&[1,1000,60000,3600000].includes(gridMs)&&
+      integer(delayMs,316000000000000)&&delayMs%gridMs===0);
+    const fields="missingAtReplay missingAtBoth lateFirstMatch valueChanged revisionOnly";
+    exact(h,fields+" stable");
+    need(integers(h,fields,n));
+    const changed=h.valueChanged+h.revisionOnly;
+    need(h.missingAtReplay===h.missingAtBoth+h.lateFirstMatch&&
+      h.missingAtReplay+changed<=n&&h.stable===(changed+h.lateFirstMatch===0)&&
+      (revisions||h.missingAtBoth===n)&&(revisions>1||!changed));
+    if(mode==="none"){
+      need(s===null);
+      return {kind:"lag",value:null,facts:{events:n},reasons:["lagLog"]};
+    }
+    exact(s,"matched individuallyPossible maximumMatched bestWindows common conflictRows");
+    const {matched,individuallyPossible:possible,maximumMatched:best,bestWindows,conflictRows}=s;
+    need(integers(s,"matched individuallyPossible maximumMatched conflictRows",n)&&
+      matched<=best&&best<=possible&&!!best===!!possible&&s.common===(best===n)&&
+      integer(bestWindows,350000)&&bestWindows>=1&&(best||bestWindows===1));
+    // An impossible row proves the contradiction alone. Otherwise each
+    // member of a minimal conflict has a witness matching all its peers.
+    need(s.common?conflictRows===0:possible<n?conflictRows===1:
+      conflictRows>=2&&conflictRows<=best+1);
+    if(mode==="revision"){
+      // Revision IDs give single intervals. A contradiction needs at most
+      // two, and the intersection of a compatible set has only one piece.
+      need(conflictRows<=2&&bestWindows<=Math.max(1,possible-best+1));
+    }
+    need(possible-matched<=n-h.missingAtBoth);
+    if(h.missingAtBoth===n)need(bestWindows===1);
+    const facts={events:n,matched,best,possible,gridMs,byValue:mode==="value",decimal:v.decimal};
+    return {kind:"lag",value:n-best,facts,reasons:[]};
+  }
+
   // OmitMap reports contain a real comparison and a hypothetical cut.
   // Keep the two ledgers separate. Only newly reachable locations in
   // the real comparison can satisfy maxNpmArrivals.
   function npm(v){
-    function exact(obj,names){
-      const keys=names.split(" ");
-      need(object(obj)&&Object.keys(obj).length===keys.length&&keys.every(k=>has(obj,k)));
-    }
     exact(v,"schema lockfileVersion target scope includeDev omitOptional ignorePeers locked direct reachable notes comparison gate removal best");
     const targets=["all","linux-x64-glibc","linux-x64-musl","linux-arm64-glibc","linux-arm64-musl",
       "darwin-arm64","darwin-x64","win32-x64","win32-arm64","win32-ia32","freebsd-x64"];
@@ -282,6 +324,10 @@ const SlipInput=(()=>{
   }
   function project(v){
     need(object(v),"unknown");
+    if(typeof v.schema==="string"&&v.schema.startsWith("lagproof.")){
+      need(v.schema==="lagproof.counts.v1","lagDetails");
+      return lag(v);
+    }
     if(typeof v.schema==="string"&&v.schema.startsWith("omitmap.")){
       need(v.schema==="omitmap.counts.v1","npmDetails");
       return npm(v);

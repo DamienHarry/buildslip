@@ -357,6 +357,48 @@ def main():
         expect(get("#error")).to_be_visible()
         assert summary()==whole
         private()
+        lag=json.loads((ROOT/"examples/lag.json").read_bytes())
+        lag_policy=json.loads((ROOT/"examples/lag-limits.json").read_bytes())
+        assert get("#tryLag").is_hidden()
+        click("#clear")
+        click("#tryLag")
+        expect(get("#tip-lag")).to_be_visible()
+        expect(get("#check-lag")).to_have_attribute("data-state","over")
+        expect(get(".lagLedger.target .hit")).to_have_count(5)
+        expect(get(".lagLedger.target .miss")).to_have_count(1)
+        assert get(".lagSplit strong").all_text_contents()==["1","1","0"]
+        assert json.loads(save("#getLimits"))==lag_policy
+        assert summary()["rows"][0]["value"]==1
+        for w in (320,375,540,768,900,1340):
+            fit(w)
+        click("#lang")
+        expect(get(".lagGraph")).to_contain_text("Best shared delay")
+        get("#input-lag").fill("1")
+        expect(get("#check-lag")).to_have_attribute("data-state","passed")
+        click("#reset")
+        assert json.loads(save("#getLimits"))==lag_policy
+        page.goto(ORIGIN+"#lag-zh")
+        page.reload()
+        expect(get("html")).to_have_attribute("lang","zh-CN")
+        expect(get(".lagGraph")).to_contain_text("最佳统一延迟")
+        summary_before=summary()
+        get("#reports").set_input_files(sample({"schema":"lagproof.report.v1","private":[MARKER]},10))
+        expect(get("#error")).to_be_visible()
+        assert summary()==summary_before
+        get("#reports").set_input_files(sample({**lag,"mode":"none","saved":None},9))
+        expect(get("#tip-lag")).to_contain_text("原来保存的版本")
+        expect(get("#check-lag")).to_have_attribute("data-state","review")
+        expect(get("#draft")).to_be_disabled()
+        get("#limits").set_input_files(ROOT/"examples/all-limits.json")
+        nine=full+[sample(lag,9)]
+        get("#reports").set_input_files(nine)
+        expect(get("#count")).to_have_text("9")
+        assert summary()["rows"][:8]==whole["rows"]
+        assert summary()["counts"]=={"passed":4,"over":4,"review":1,"unset":0,"missing":0}
+        get("#reports").set_input_files(nine+[nine[-1]])
+        expect(get("#error")).to_be_visible()
+        assert summary()["counts"]["over"]==4
+        private()
         assert not problems,problems
         context.close()
         browser.close()
