@@ -192,3 +192,64 @@ console.log(checked+" OmitMap reports · compared arrivals, missing baselines, s
   assert.ok(Object.values(outcomes).every(n=>n>0));
   console.log(reports+" LagProof reports · independent snapshots and best delays.",outcomes);
 }
+
+// Independently verify the numerical assignment exported by RowTrail.
+// A valid proof concerns the reduced problem, including any pins. It
+// carries neither the source values nor the identity of pinned edits.
+{
+  const merge=source("rowtrail","src/merge.js");
+  const demo=prefix=>["base","left","right"].map(key=>table.parse(read("rowtrail","merge/"+prefix+key+".csv")));
+  const studio=merge.prepare(demo(""),["booking"],["studio","hour"]);
+  const desk=merge.prepare(demo("desks-"),["id"],["desk"]);
+  for(const [name,m,keep] of [["booking",studio,[]],["pinned",studio,[5]],["blocked",studio,[2,5]],["desk",desk,[]]]){
+    const proof=merge.proof(m,merge.analyze(m,{keep}));
+    assert.deepEqual(proof,expected(name+".proof"));
+  }
+  const outcomes={passed:0,over:0,review:0};
+  const shuffle=a=>{
+    for(let j=a.length-1;j>0;j--){
+      const k=rnd(j+1);
+      [a[j],a[k]]=[a[k],a[j]];
+    }
+    return a;
+  };
+  for(let turn=0;turn<2000;turn++){
+    const n=rnd(27)+4;
+    const range=Array.from({length:n},(_,i)=>i);
+    const names=range.map(i=>"LOCAL_"+i);
+    const version=side=>{
+      const places=side?shuffle(range.concat([n,n+1])):range;
+      const csv=(side?shuffle(range.slice()):range).filter(()=>rnd(side?12:20)).map(i=>
+        [names[i],"DESK_"+places[i],side&&rnd(3)===0?"PRIVATE_"+side:"existing"].join(","));
+      return table.parse(["id,slot,note",...csv].join("\n")+"\n","comma");
+    };
+    const m=merge.prepare([0,1,2].map(version),["id"],turn%9?["slot"]:[]);
+    const keep=[],hold=[];
+    for(const {id} of m.edits){
+      const k=rnd(10);
+      if(k===0)keep.push(id);
+      else if(k===1)hold.push(id);
+    }
+    const result=merge.analyze(m,{keep,hold}),proof=merge.proof(m,result);
+    const signal=processReport(proof),cap=rnd(30);
+    const data=core.assess(input.group([signal]),{merge:cap});
+    if(result.status==="blocked"){
+      assert.equal(data.verdict,"review");
+      assert.equal(signal.value,null);
+      assert.ok(signal.facts.required>signal.facts.available);
+      assert.throws(()=>processReport({...proof,shortage:{units:[],slots:[]}}),{code:"proof"});
+    }else{
+      const held=m.edits.length-result.accepted.length;
+      const floor=result.allowed.reduce((v,opts)=>v+Math.min(...opts.map(o=>o.loss)),0);
+      assert.equal(signal.value,held);
+      assert.equal(signal.facts.independent,floor);
+      assert.equal(signal.facts.competition,held-floor);
+      assert.equal(data.verdict,held<=cap?"passed":"over");
+      assert.throws(()=>processReport({...proof,loss:held+1}),{code:"proof"});
+    }
+    assert.doesNotMatch(JSON.stringify(data),/DESK_|LOCAL_|PRIVATE_|"units"|"prices"|"choice"/);
+    outcomes[data.verdict]++;
+  }
+  assert.ok(Object.values(outcomes).every(n=>n>0));
+  console.log("2000 RowTrail assignments · proved optima and shortages, rejected altered proofs.",outcomes);
+}

@@ -1,0 +1,22 @@
+.proofGraph{padding:3px 0 13px;margin-bottom:11px;border-bottom:1px solid #cadbd2}
+.proofCases{gap:6px;margin-bottom:13px}
+.proofCases button{min-width:0;min-height:34px;font-size:13px;padding:5px 11px;color:#235248}
+.proofCases button[aria-pressed=true],.proofCases button[aria-pressed=true]:hover{background:#105846;color:white;border-color:#105846}
+.proofCounts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr) auto) minmax(0,1fr);align-items:center;gap:8px}
+.proofCounts>div{display:flex;flex-direction:column;align-items:center;background:#fff;border:1px solid #c8d9d0;
+padding:11px 5px;border-radius:9px;text-align:center;align-self:stretch;justify-content:center;font-size:13px;color:#365352;line-height:1.4}
+.proofCounts strong{font:600 28px/1.25 var(--mono);color:#193e3a;font-variant-numeric:tabular-nums;margin-bottom:4px}
+.proofCounts>div:last-child{background:#e0f4e9;border-color:#bbd7c4;color:#124f40}
+[data-state=over] .proofCounts>div:last-child,[data-state=review] .proofCounts>div:last-child{background:#fff2db;border-color:#efd1a6;color:#804716}
+.proofOp{font:600 18px var(--mono);color:#40645d}
+.proofGraph p.proofHint{color:#234544;font-size:14px;font-weight:540;margin:11px 0 0}
+@media(max-width:638px){
+ .proofCounts{gap:4px}
+ .proofOp{font-size:14px}
+ .proofCases{display:grid;grid-template-columns:repeat(2,minmax(0,1fr))}
+ .proofCases button{padding:4px;font-size:12px}
+ .proofCounts strong{font-size:23px}
+ .proofCounts .wideCount strong{font-size:clamp(12px,4vw,21px)}
+ .proofCounts>div{padding:6px 2px;font-size:12px;overflow-wrap:anywhere}
+ .proofGraph p.proofHint{font-size:13px}
+}

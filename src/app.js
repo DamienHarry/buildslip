@@ -2,6 +2,31 @@ const $=id=>document.getElementById(id),all=s=>Array.from(document.querySelector
 const core=BuildSlip,src=SlipInput;
 const pristine="<!doctype html>\n"+document.documentElement.outerHTML+"\n";
 const words={
+  tryMerge:["Verify a merge","验证合并"],
+  mergeHeadingbooking:["Why hold two edits?","为什么要暂缓两项？"],
+  mergeHeadingpinned:["What if B4 comes first?","优先 B4 会怎样？"],
+  mergeHeadingblocked:["Can both get the slot?","同一时段能给两场吗？"],
+  mergeHeadingdesk:["Where do the three come from?","这三项为什么要暂缓？"],
+  mergeSubbooking:["B2 and B4 both want Pine at 14:00. The two revisions work separately.",
+    "B2 和 B4 都想在 14 点用 Pine 工作室。两份修订单独看都能执行。"],
+  mergeSubpinned:["B4 gets Pine at 14:00. See how the decision affects other bookings.",
+    "把 Pine 工作室的 14 点给 B4。看看这会影响多少其他预约。"],
+  mergeSubblocked:["B2 and B4 each require Pine at 14:00. Try raising the limit.",
+    "B2 和 B4 都指定在 14 点用 Pine 工作室。试试把阈值调高。"],
+  mergeSubdesk:["The desk schedule also holds three changes. Compare it with Prioritize B4.",
+    "服务台安排也要暂缓三项。和「优先 B4」对照，看看原因有什么不同。"],
+  proofbooking:["Bookings","预约"],
+  proofpinned:["Prioritize B4","优先 B4"],
+  proofblocked:["Require both","两场都要"],
+  proofdesk:["Desk edits","服务台"],
+  basisbooking:["B2 gets 14:00. B4 stays at 12:00, so B3 cannot move into that slot.",
+    "B2 拿到 14 点，B4 留在 12 点。B3 也就无法移到 12 点。"],
+  basispinned:["B2 stays at 10:00. That keeps B1 at 09:00 and blocks B5 from taking 09:00.",
+    "B2 留在 10 点，B1 只好留在 9 点。B5 也无法移到 9 点。"],
+  basisblocked:["Two bookings are pinned to one place. No numeric limit can fix a shortage.",
+    "两场预约都被指定到同一位置。提高阈值也无法消除这个缺口。"],
+  basisdesk:["Three pairs of requests disagree. Each pair needs one edit held even with unlimited desk space.",
+    "三对请求分别在同一项上有分歧。就算服务台不限数量，每对仍得暂缓一项。"],
   tryLag:["Try price replay","试用报价回放"],
   lagHeading:["Can one delay fit all six?","统一延迟能复现几笔报价？"],
   lagSub:["Six quotes can each be replayed. Only five fit the same refresh delay.",
@@ -26,8 +51,8 @@ const words={
   copy:["Copy Markdown","复制 Markdown"],copied:["Copied","复制成功"],preview:["Preview & export","预览与导出"],
   safe:["Numbers and fixed labels only. Review before sharing.","只保留数值与固定标签，分享前请复核。"],
   privacy:["No uploads or saved inputs.","不上传或保存输入。"],
-  emptyTitle:["Start a review","开始审查"],emptyBody:["Drop up to nine JSON reports at once, or load a limits file first. Each import replaces the previous reports.",
-    "一起拖入最多九份 JSON 报告，也可以先载入规则。每次导入会替换整组报告。"],
+  emptyTitle:["Start a review","开始审查"],emptyBody:["Drop up to ten JSON reports at once, or load a limits file first. Each import replaces the previous reports.",
+    "一起拖入最多十份 JSON 报告，也可以先载入规则。每次导入会替换整组报告。"],
   formats:["Supported reports","支持的格式"],demo:["Load example","载入示例"],clear:["Clear","清空"],close:["Close","关闭"],
   maximum:["Maximum","上限"],minimum:["Minimum","下限"],invalid:["Check the limits","请核对阈值"],
   invalidTip:["Use a whole number from 0 to ","请输入整数，范围为 0 至 "],
@@ -36,8 +61,8 @@ const words={
   reportOnly:["Choose a report before exporting.","请先选择一份报告。"],
   loadingLabel:["Reading locally…","正在本机读取…"],preserved:["The previous view was kept.","已保留原有视图。"],
   first:["The first real import clears the example, including its limits.","首次载入真实文件会清除示例及其规则。"],
-  help1:["Choose one JSON report per tool. A new batch replaces all reports and keeps your own limits. Load a trusted limits file separately. Input files have a 12 MiB limit each.",
-    "每种工具限一份 JSON。一次载入整组报告，原报告全部替换，自定阈值保留。请单独载入可信的规则文件。每份报告不超过 12 MiB。"],
+  help1:["Choose one JSON report per check. A new batch replaces all reports and keeps your own limits. Load a trusted limits file separately. Input files have a 12 MiB limit each.",
+    "每个检查项限一份 JSON。一次载入整组报告，原报告全部替换，自定阈值保留。请单独载入可信的规则文件。每份报告不超过 12 MiB。"],
   help2:["Set limits directly in the list. A saved limit also requires that report next time. Fill blank limits uses the current measurements as a draft. Review it before using it in CI.",
     "直接在列表里设置阈值。保存了某项规则，下一次就会要求提供对应报告。「补齐空阈值」使用本次数值起草规则，接入持续集成前请复核。"],
   help3:["Select a check to see its basis. In the example, change the span limit from 250 to 430 ms. The timing passes at equality, but four clean tests are still lost.",
@@ -54,6 +79,7 @@ const words={
   exampleMode:["Sample limits","示例规则"],sourceGuide:["Report formats","报告格式"]
 };
 const helpFormats={
+  merge:["RowTrail numerical proof from a three-way merge","RowTrail 三方合并导出的数值证明"],
   lag:["LagProof counts with saved versions or values","LagProof 带已保存版本或数值的统计 JSON"],
   npm:["OmitMap counts from two locks using the default scope","OmitMap 默认范围下的双锁文件统计"],
   tests:["SuiteDelta summary","SuiteDelta 汇总"],
@@ -65,6 +91,8 @@ const helpFormats={
   coverage:["Istanbul / nyc coverage-summary.json","Istanbul / nyc 的 coverage-summary.json"]
 };
 const formulas={
+  merge:["Checks the assignment and its lower bound, or verifies a shortage. Confirm the private inputs, rules and pins in RowTrail.",
+    "核对分配与下界，或验证位置不足。原始输入、规则及指定项请在 RowTrail 核对。"],
   lag:["Use one delay across all events. Subtract the best matching count on this grid from the total. Check the grid and match mode in LagProof. A fit does not prove which delay was used.",
     "所有记录共用一个延迟。实测值等于总数减去该步长下最多能吻合的笔数。请在 LagProof 核对步长和匹配方式。能够复现也无法证明实际采用了该延迟。"],
   npm:["Every newly reachable directory counts once. A move adds an arrival. A version change at the same location does not. Simulated removals do not lower the reading.",
@@ -85,7 +113,7 @@ const formulas={
   coverage:["Covered lines divided by total lines. The percentage is rounded down to two decimals.",
     "已覆盖行数除以总行数，百分数向下取两位小数。"]
 };
-let zh=["#npm-zh","#lag-zh"].includes(location.hash)||/^zh/i.test(navigator.language),r=SlipReport.make(zh);
+let zh=["#npm-zh","#lag-zh","#merge-zh"].includes(location.hash)||/^zh/i.test(navigator.language),r=SlipReport.make(zh);
 const t=k=>words[k]?words[k][+zh]:r.t(k);
 let reports={},limits={},saved={},editing={},demo=false,changed=false,data=null,loading=false;
 let generation=0,revision=0,copyReset;
@@ -116,7 +144,10 @@ function translate(){
   for(const node of all("[data-aria]")){
     node.title=t(node.dataset.aria);node.setAttribute("aria-label",node.title);
   }
-  if(demo&&reports.lag){
+  if(demo&&reports.merge){
+    document.querySelector('[data-t=headline]').textContent=t("mergeHeading"+proofCase);
+    document.querySelector('[data-t=sub]').textContent=t("mergeSub"+proofCase);
+  }else if(demo&&reports.lag){
     document.querySelector('[data-t=headline]').textContent=t("lagHeading");
     document.querySelector('[data-t=sub]').textContent=t("lagSub");
   }else if(demo&&reports.npm){
@@ -253,6 +284,48 @@ function lagGraph(f){
   chart.append(details);
   return chart;
 }
+// Only the built-in demos switch certificates. A real review never blends
+// example inputs into an uploaded batch or puts its numeric graph in a report.
+let proofCase="booking";
+function mergeGraph(f){
+  const chart=el("div","proofGraph");
+  if(demo){
+    const cases=el("div","flex proofCases");
+    for(const key of Object.keys(mergeSample.cases)){
+      const b=button("proof"+key,"proof-"+key,()=>{
+        if(loading||!demo||!reports.merge||proofCase===key)return;
+        proofCase=key;
+        reports=src.group([src.project(mergeSample.cases[key])]);
+        notice();translate();refresh();
+        $("proof-"+key).focus({preventScroll:true});
+      });
+      b.setAttribute("aria-pressed",String(key===proofCase));
+      b.disabled=loading;cases.append(b);
+    }
+    chart.append(cases);
+  }
+  const counts=el("div","proofCounts");
+  const shortage=f.required!==undefined;
+  const entries=shortage?[
+    [f.required,zh?"需要分配":"Need placement"],
+    [f.available,zh?"可用位置":"Available targets"],
+    [f.required-f.available,zh?"至少缺少":"Minimum shortage"]
+  ]:[
+    [f.independent,zh?"逐项冲突":"Held individually"],
+    [f.competition,zh?"争用位置":"Extra for shared targets"],
+    [f.lowerBound,zh?"最少暂缓":"Minimum on hold"]
+  ];
+  for(const [i,[n,caption]] of entries.entries()){
+    if(i)counts.append(el("span","proofOp",i===2?"=":shortage?"−":"+"));
+    const cell=el("div");
+    if(n>=10000)cell.classList.add("wideCount");
+    cell.append(el("strong",null,r.fmt(n)),el("span",null,caption));
+    counts.append(cell);
+  }
+  chart.append(counts);
+  if(demo)chart.append(el("p","proofHint",t("basis"+proofCase)));
+  return chart;
+}
 function updateCard(row,invalid){
   const panel=$("check-"+row.kind);
   const state=invalid?"invalid":row.state;
@@ -265,7 +338,8 @@ function updateCard(row,invalid){
     tip.prepend(npmGraph(row.facts));
   }
   if(row.kind==="lag"&&row.facts.best!==undefined)tip.prepend(lagGraph(row.facts));
-  if((row.reasons.length||["npm","lag"].includes(row.kind)&&demo)&&tip.hidden&&!tip.dataset.seen){
+  if(row.kind==="merge"&&row.facts.decisions!==undefined)tip.prepend(mergeGraph(row.facts));
+  if((row.reasons.length||["npm","lag","merge"].includes(row.kind)&&demo)&&tip.hidden&&!tip.dataset.seen){
     tip.dataset.seen="1";tip.hidden=false;
     panel.querySelector(".more").setAttribute("aria-expanded","true");
   }
@@ -285,7 +359,8 @@ function refresh(){
   $("open").disabled=$("loadLimits").disabled=$("inspectPatch").disabled=loading;
   $("clear").disabled=empty&&!loading;
   $("stage").hidden=empty;$("empty").hidden=!empty;
-  $("sample").hidden=!demo;$("example").hidden=demo&&!changed&&!reports.patch&&!reports.npm&&!reports.lag;
+  $("sample").hidden=!demo;$("example").hidden=demo&&!changed&&!reports.patch&&!reports.npm&&!reports.lag&&!reports.merge;
+  $("tryMerge").hidden=loading||!!reports.merge||!demo&&!empty;
   $("tryLag").hidden=loading||!!reports.lag||!demo&&!empty;
   $("tryNpm").hidden=loading||!!reports.npm||!demo&&!empty;
   if(empty){
@@ -330,6 +405,10 @@ function loadDemo(){
   setRun(src.group(sample.files.map(src.project)),core.limits(sample.limits),true);
 }
 
+function loadMergeDemo(){
+  generation++;proofCase="booking";
+  setRun(src.group([src.project(mergeSample.cases.booking)]),core.limits(mergeSample.limits),true);
+}
 function loadLagDemo(){
   generation++;
   setRun(src.group([src.project(lagSample.report)]),core.limits(lagSample.limits),true);
@@ -427,6 +506,11 @@ $("lang").onclick=()=>{
   if(loading)notice(t("loadingLabel"));
 };
 $("example").onclick=loadDemo;
+$("tryMerge").onclick=()=>{
+  if(loading||(!demo&&(Object.keys(reports).length||Object.keys(limits).length)))return;
+  loadMergeDemo();
+  const label=$("check-merge").querySelector(".more");label.focus();label.scrollIntoView({block:"center"});
+};
 $("tryLag").onclick=()=>{
   if(loading||(!demo&&(Object.keys(reports).length||Object.keys(limits).length)))return;
   loadLagDemo();
@@ -468,5 +552,6 @@ document.addEventListener("drop",event=>{
   else load([...event.dataTransfer.files]);
 });
 if(["#npm","#npm-zh"].includes(location.hash))loadNpmDemo();
+else if(["#merge","#merge-zh"].includes(location.hash))loadMergeDemo();
 else if(["#lag","#lag-zh"].includes(location.hash))loadLagDemo();
 else loadDemo();

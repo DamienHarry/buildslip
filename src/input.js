@@ -2,9 +2,9 @@
 "use strict";
 const SlipInput=(()=>{
   const maxBytes=12*1024*1024;
-  const maxFiles=9;
+  const maxFiles=10;
   const messages={
-    size:["Use up to nine reports, 12 MiB each. A limits file may be up to 64 KiB.","最多九份报告，每份不超过 12 MiB。规则文件上限 64 KiB。"],
+    size:["Use up to ten reports, 12 MiB each. A limits file may be up to 64 KiB.","最多十份报告，每份不超过 12 MiB。规则文件上限 64 KiB。"],
     mapSize:["Local line map is too large. Export patch counts instead.","本地逐行明细过大，请改用新增行统计。"],
     patchInput:["Check the unified Git patch, coverage report and path prefix.","请核对 Git 差异、覆盖率报告和路径前缀。"],
     file:["Choose readable local files.","请选择可读的本地文件。"],
@@ -12,12 +12,16 @@ const SlipInput=(()=>{
     depth:["This JSON exceeds the nesting or field limit.","JSON 超过嵌套或字段数量限制。"],
     repeated:["Repeated JSON keys can change a result. Use an unambiguous export.","JSON 中的重复键可能改变结果，请重新导出。"],
     unknown:["Unsupported report. Use Lighthouse, Istanbul or a supported aggregate export.","未识别的报告。请使用 Lighthouse、Istanbul 或支持的汇总导出。"],
+    proof:["The assignment or its numerical proof does not verify. Export it again from RowTrail.",
+      "分配或数值证明无法通过验证，请从 RowTrail 重新导出。"],
+    needProof:["Choose Numerical proof in RowTrail’s 3-way merge. Leave review, decisions and source data local.",
+      "请在 RowTrail 三方合并中导出数值证明，明细、决定文件及原表留在本机。"],
     lagDetails:["Use the LagProof counts export. Leave the detailed report and source tables local.",
       "请使用 LagProof 的统计 JSON。将逐行报告和原始表格留在本机。"],
     npmDetails:["Export counts from OmitMap without --details. Keep private package paths local.",
       "请使用 OmitMap 的统计 JSON，命令行导出时去掉 --details，保留私有路径在本机。"],
     invalid:["The measurements or totals disagree. Check the original report.","测量值或总数不一致，请核对原报告。"],
-    duplicate:["Only one report per tool can represent a run.","一次运行中每个工具只能提供一份报告。"],
+    duplicate:["Use one report per check.","同一检查项只能提供一份报告。"],
     policy:["Use a BuildSlip limits file with supported numeric thresholds.","请选择 BuildSlip 规则文件，使用支持的数值阈值。"],
     separate:["Load trusted limits separately from the reports.","请将可信的规则文件与报告分开载入。"],
     empty:["Choose at least one report or a limits file.","请至少选择一份报告或载入规则。"],
@@ -37,11 +41,15 @@ const SlipInput=(()=>{
   // JSON.parse accepts duplicate names. Check each object independently,
   // including escaped spellings, before using the normalized values.
   // Syntax was already validated, so a string followed by a colon is a key.
-  function uniqueKeys(text){
+  function uniqueKeys(text,integerProof){
     const stack=[];
     let count=0;
     for(let i=0;i<text.length;i++){
       const c=text[i];
+      // A decimal very close to an integer can round to it in JSON.parse.
+      // Match the independent Python verifier's integer tokens. Strings
+      // (including escapes in the format name) are skipped below.
+      if(integerProof&&(c==="."||c==="e"||c==="E"))throw new SlipError("proof");
       if(c==="{"||c==="["){
         need(stack.length<100,"depth");
         stack.push(c==="["?null:new Set());
@@ -66,7 +74,7 @@ const SlipInput=(()=>{
       text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
       value=JSON.parse(text);
     }catch{throw new SlipError("json");}
-    uniqueKeys(text);
+    uniqueKeys(text,value?.format==="rowtrail-assignment/1");
     return value;
   }
 
@@ -322,6 +330,53 @@ const SlipInput=(()=>{
       reasons.push("npmScope");
     return {kind:"npm",value:delta?.entered??null,facts,reasons};
   }
+  // Recheck the numerical assignment without importing the spreadsheet
+  // solver. Discard the graph and every edit/target index after verification.
+  function assignment(v){
+    const proof=(ok)=>need(ok,"proof");
+    const exact=(value,keys)=>object(value)&&Object.keys(value).length===keys.length&&keys.every(k=>has(value,k));
+    const vector=(value,n,upper)=>Array.isArray(value)&&value.length===n&&value.every(i=>integer(i,upper));
+    const unique=(a,upper)=>Array.isArray(a)&&a.length<=upper&&vector(a,a.length,upper-1)&&new Set(a).size===a.length;
+    const {units,width}=v;
+    proof(Array.isArray(units)&&units.length<=120000&&integer(width,360000));
+    for(const options of units){
+      proof(Array.isArray(options)&&options.length<=3);
+      for(const pair of options)
+        proof(Array.isArray(pair)&&pair.length===2&&integer(pair[0],width-1)&&integer(pair[1],2));
+    }
+    const keys=["format","status","units","width"];
+    if(v.status==="blocked"){
+      proof(exact(v,keys.concat("shortage"))&&exact(v.shortage,["units","slots"]));
+      const ids=v.shortage.units,targets=v.shortage.slots;
+      proof(unique(ids,units.length)&&unique(targets,width)&&targets.length<ids.length);
+      const union=new Set();
+      for(const id of ids)for(const [j] of units[id])union.add(j);
+      proof(union.size===targets.length&&targets.every(j=>union.has(j)));
+      // Hall shortage. Raising the threshold cannot create a feasible result.
+      return {kind:"merge",value:null,reasons:["incompatible"],
+        facts:{decisions:units.length,required:ids.length,available:targets.length}};
+    }
+    proof(v.status==="optimal"&&exact(v,keys.concat("choice","loss","prices")));
+    const {choice,loss,prices}=v;
+    proof(vector(choice,units.length,2)&&integer(loss,100000)&&vector(prices,width,1000000));
+    const occupied=new Uint8Array(width);
+    let cost=0,base=0,bound=-total(prices);
+    for(let i=0;i<units.length;i++){
+      const options=units[i];
+      proof(choice[i]<options.length);
+      const [slot,penalty]=options[choice[i]];
+      proof(!occupied[slot]);occupied[slot]=1;
+      cost+=penalty;
+      // Without capacity constraints each decision can take its cheapest
+      // option. With nonnegative target prices, the sum of the cheapest
+      // adjusted costs less all prices is a lower bound on any assignment.
+      base+=Math.min(...options.map(o=>o[1]));
+      bound+=Math.min(...options.map(([j,c])=>prices[j]+c));
+    }
+    proof(cost===loss&&bound===cost&&cost>=base);
+    return {kind:"merge",value:cost,reasons:[],
+      facts:{decisions:units.length,independent:base,competition:cost-base,lowerBound:bound}};
+  }
   function project(v){
     need(object(v),"unknown");
     if(typeof v.schema==="string"&&v.schema.startsWith("lagproof.")){
@@ -338,6 +393,11 @@ const SlipInput=(()=>{
         case "har-silhouette-compare/1":return timing(v);
         case "maskpair-counts/1":return pixels(v);
         case "rowtrail-counts/1":return rows(v);
+        case "rowtrail-assignment/1":return assignment(v);
+        case "rowtrail-merge-counts/1":
+        case "rowtrail-merge/1":
+        case "rowtrail-decisions/1":
+        case "rowtrail-probe/1":throw new SlipError("needProof");
         case "buildslip-patch/1":return patch(v);
         case "buildslip-limits/1":throw new SlipError("separate");
         default:throw new SlipError("unknown");

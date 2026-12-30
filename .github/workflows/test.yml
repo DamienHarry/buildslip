@@ -61,7 +61,7 @@ jobs:
         run: |
           test "$VERDICT" = review
           test "$REVIEW" = 1
-      - name: Check all nine sources together
+      - name: Check all ten sources together
         id: all_checks
         uses: ./
         with:
@@ -74,6 +74,7 @@ jobs:
             examples/coverage.json
             examples/npm.json
             examples/lag.json
+            examples/booking.proof.json
           patch: examples/change/shipping.diff
           line_report: examples/change/current.info
           limits: examples/all-limits.json
@@ -86,6 +87,6 @@ jobs:
           REVIEW: ${{ steps.all_checks.outputs.review }}
         run: |
           test "$VERDICT" = review
-          test "$PASSED" = 4
+          test "$PASSED" = 5
           test "$OVER" = 4
           test "$REVIEW" = 1

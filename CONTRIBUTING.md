@@ -5,7 +5,7 @@ Use Node.js 22 or 24. Edit `src/` and regenerate the single HTML file. Only synt
 ```sh
 node build.cjs
 node build.cjs --check
-node --test core.test.cjs cli.test.cjs patch.test.cjs npm.test.cjs lag.test.cjs
+node --test core.test.cjs cli.test.cjs patch.test.cjs npm.test.cjs lag.test.cjs merge.test.cjs
 ```
 
 The shared input layer reduces reports to measurements, numeric context and fixed reason codes. Test each new adapter with unexpected metadata, invalid totals and a sentinel string that must never reach a viewer, report, CLI diagnostic or runner output. Verify exact equality, a missing report, an unset threshold, a marginal failure and an inconclusive report. Check the English and Chinese samples under `docs/` after changing output.
@@ -22,6 +22,8 @@ node integration.cjs --sources ..
 
 The integration check recreates the text examples and exercises 300 generated runs, including synthetic images passed directly to the MaskPair core. It also replays 1,056 OmitMap reports with different scopes, simulated removals, byte weights, thresholds and missing baselines. For LagProof it tests 1,920 reports against a separate scan of every historical version over the full range of possible changes. The cases include revision IDs, recurring values, no saved logs and minute and hour grids. To reproduce the screenshot counts in the checked-in example, follow MaskPair’s setup steps, then run `node maskpair.cjs examples/before.png examples/after.png --layout examples/layout.json` from that project. Compare the result to [pixels.json](./examples/pixels.json).
 
+For RowTrail, the check recreates all four proof files, generates 2,000 three-way problems with insertions, deletions, conflicting values, shared targets and pins, and requires each deliberately invalid witness to fail. The tests also check an alternating chain of 100,000 decisions. Compare a new proof with `python3 ../rowtrail/checks/proof.py examples/booking.proof.json`. Keep proof fixtures small and synthetic because the graph can identify a dataset.
+
 ## Optional browser checks
 
 Use Python 3.10 or later with Python Playwright, a local browser engine and Node on PATH. All page requests go to a small in-memory test fixture. The tests include clipboard denial, both languages, exports, thresholds, whole-run replacement and a marker that must not appear in the saved app or summaries.
@@ -33,4 +35,4 @@ TEST_ENGINE=firefox python browser_test.py
 TEST_ENGINE=webkit python browser_test.py
 ```
 
-These environment assignments use POSIX syntax. Set `CAPTURE_DOCS=1` to regenerate the screenshots. The workflow uses only the local action and verifies the six outputs against the six fictional inputs.
+These environment assignments use POSIX syntax. Set `CAPTURE_DOCS=1` to regenerate the screenshots. The workflow uses only the local action and verifies its outputs for the original six reports and for all ten checks together.

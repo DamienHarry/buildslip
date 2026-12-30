@@ -390,19 +390,92 @@ def main():
         expect(get("#check-lag")).to_have_attribute("data-state","review")
         expect(get("#draft")).to_be_disabled()
         get("#limits").set_input_files(ROOT/"examples/all-limits.json")
-        nine=full+[sample(lag,9)]
-        get("#reports").set_input_files(nine)
-        expect(get("#count")).to_have_text("9")
+        proofs={n:json.loads((ROOT/"examples"/(n+".proof.json")).read_bytes())
+                for n in ("booking","pinned","blocked","desk")}
+        merge_policy=json.loads((ROOT/"examples/merge-limits.json").read_bytes())
+        ten=full+[sample(lag,9),sample(proofs["booking"],10)]
+        get("#reports").set_input_files(ten)
+        expect(get("#count")).to_have_text("10")
         assert summary()["rows"][:8]==whole["rows"]
-        assert summary()["counts"]=={"passed":4,"over":4,"review":1,"unset":0,"missing":0}
-        get("#reports").set_input_files(nine+[nine[-1]])
+        assert summary()["counts"]=={"passed":5,"over":4,"review":1,"unset":0,"missing":0}
+        get("#reports").set_input_files(ten+[ten[-1]])
         expect(get("#error")).to_be_visible()
         assert summary()["counts"]["over"]==4
+        private()
+        if os.getenv("CAPTURE_DOCS")=="1":
+            for fragment,size,name in [("#merge",(1340,870),"merge"),("#merge-zh",(1320,864),"merge-zh")]:
+                page.set_viewport_size({"width":size[0],"height":size[1]})
+                page.goto(ORIGIN+fragment)
+                page.reload()
+                expect(get("#tip-merge")).to_be_visible()
+                page.screenshot(path=ROOT/"docs"/(name+".png"))
+            get("#reports").set_input_files(ten)
+            expect(get("#count")).to_have_text("10")
+        assert get("#tryMerge").is_hidden()
+        click("#clear")
+        click("#tryMerge")
+        expect(get("#tip-merge")).to_be_visible()
+        expect(get("#check-merge")).to_have_attribute("data-state","passed")
+        assert get(".proofCounts strong").all_text_contents()==["0","2","2"]
+        assert json.loads(save("#getLimits"))==merge_policy
+        for width in (320,375,540,768,950,1340):
+            fit(width)
+        click("#lang")
+        expect(get('h1[data-t="headline"]')).to_have_text("Why hold two edits?")
+        click("#proof-pinned")
+        expect(get("#proof-pinned")).to_be_focused()
+        expect(get("#check-merge")).to_have_attribute("data-state","over")
+        assert get(".proofCounts strong").all_text_contents()==["0","3","3"]
+        get("#input-merge").fill("3")
+        expect(get("#check-merge")).to_have_attribute("data-state","passed")
+        click("#proof-blocked")
+        expect(get("#proof-blocked")).to_have_attribute("aria-pressed","true")
+        expect(get('h1[data-t="headline"]')).to_have_text("Can both get the slot?")
+        expect(get("#input-merge")).to_have_value("3")
+        expect(get("#check-merge")).to_have_attribute("data-state","review")
+        assert get(".proofCounts strong").all_text_contents()==["2","1","1"]
+        get("#input-merge").fill("100000")
+        row=summary()["rows"][0]
+        assert row["state"]=="review" and row["margin"] is None and row["value"] is None
+        click("#proof-desk")
+        assert get(".proofCounts strong").all_text_contents()==["3","0","3"]
+        click("#reset")
+        expect(get("#check-merge")).to_have_attribute("data-state","over")
+        assert json.loads(save("#getLimits"))==merge_policy
+        page.goto(ORIGIN+"#merge-zh")
+        page.reload()
+        expect(get("html")).to_have_attribute("lang","zh-CN")
+        expect(get('h1[data-t="headline"]')).to_have_text("为什么要暂缓两项？")
+        baseline=summary()
+        for malformed,message in [
+                ({**proofs["booking"],"loss":1},"无法通过验证"),
+                ({**proofs["blocked"],"shortage":{"units":[1],"slots":[]}},"无法通过验证"),
+                ({"format":"rowtrail-merge-counts/1","source":MARKER},"数值证明")]:
+            get("#reports").set_input_files(sample(malformed,10))
+            expect(get("#error")).to_contain_text(message)
+            assert summary()==baseline
+            private()
+        get("#reports").set_input_files(sample(proofs["blocked"],10))
+        expect(get("#check-merge")).to_have_attribute("data-state","review")
+        expect(get(".proofCases")).to_have_count(0)
+        expect(get(".proofHint")).to_have_count(0)
+        expect(get("#draft")).to_be_disabled()
+        expect(get("#input-merge")).to_have_value("")
+        get("#limits").set_input_files(sample(merge_policy,11))
+        expect(get("#input-merge")).to_have_value("2")
+        get("#reports").set_input_files(sample(proofs["booking"],10))
+        expect(get("#check-merge")).to_have_attribute("data-state","passed")
+        assert summary()==baseline
+        click("#check-merge .more")
+        assert get(".proofCounts strong").all_text_contents()==["0","2","2"]
+        expect(get(".proofCases")).to_have_count(0)
+        for content in (save("#getLimits"),json.dumps(summary()).encode()):
+            assert not any(secret in content for secret in (b'"units"',b'"choice"',b'"prices"',b"Pine",b"14:00"))
         private()
         assert not problems,problems
         context.close()
         browser.close()
-    print(engine,"OK · patch, handoff, thresholds, privacy, clipboard, offline app, three exports")
+    print(engine,"OK · ten checks, patch, merge proofs, thresholds, privacy, clipboard and three exports")
 
 
 if __name__=="__main__":

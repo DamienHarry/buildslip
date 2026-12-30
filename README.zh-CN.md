@@ -2,7 +2,7 @@
 
 **把多份构建报告整理成一张可以贴进 Pull Request 的检查表。** 既能设置阈值，也能发现本次漏交的检查。汇总中省略文件名、网址、源码和日志。
 
-[试用六份报告](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [回放六笔报价](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag-zh) · [总数不变的 npm 更新](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm-zh) · [检查新增行](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [English](./README.md) · [单文件离线版](./index.html) · [GitHub Action](#github-action) · [示例 Markdown](./docs/sample.zh-CN.md)
+[试用六份报告](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [验证三方合并](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge-zh) · [回放六笔报价](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag-zh) · [总数不变的 npm 更新](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm-zh) · [检查新增行](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [English](./README.md) · [单文件离线版](./index.html) · [GitHub Action](#github-action) · [示例 Markdown](./docs/sample.zh-CN.md)
 
 [![BuildSlip 汇总六项检查，四项达标，两项未达标。请求总跨度超过阈值 180 毫秒。](./docs/zh-CN.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/)
 
@@ -27,8 +27,31 @@
 - [RowTrail](https://github.com/DamienHarry/rowtrail) 合计修改、新增及删除的行数。[示例共 7 行](./examples/rows.json)，上限为 `maxChangedRows`。
 - [OmitMap](https://github.com/DamienHarry/omitmap) 统计新进入范围的 npm 安装位置。用 `maxNpmArrivals` 限制进入数，即使总数没变也能识别替换。
 - [LagProof](https://github.com/DamienHarry/lagproof) 核对同一刷新延迟能否复现原来的版本或数值。用 `maxUnreproducibleRows` 限制最佳统一延迟下仍无法复现的笔数。
+- [RowTrail 三方合并](https://github.com/DamienHarry/rowtrail/blob/main/docs/merge.zh-CN.md)检查当前条件下至少要暂缓多少项改动。导入数值证明，设置 `maxHeldEdits`。这项可以与双表对比同时运行。
 
-含新增行覆盖率在内，最多同时检查九种报告。每种限一份 JSON，每份不超过 12 MiB。后六项使用对应工具的汇总导出。请在原工具处理原始 HAR、截图、表格和 Playwright 执行记录。Istanbul 使用 `json-summary` 报告器，Lighthouse 选择 JSON 输出。
+含新增行覆盖率在内，最多同时检查十种报告。每种限一份 JSON，每份不超过 12 MiB。SuiteDelta 到 LagProof 六项使用对应工具的汇总导出。请在原工具处理原始 HAR、截图、表格和 Playwright 执行记录。Istanbul 使用 `json-summary` 报告器，Lighthouse 选择 JSON 输出。
+
+## 合并时真的要暂缓这么多项吗？
+
+[![两场预约想用同一间工作室。能执行的最佳方案暂缓两项，刚好达标。](./docs/merge-zh.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge-zh)
+
+[切换四种情况](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge-zh)，或回到 [RowTrail 核对原表](https://damienharry.github.io/DamienHarry/projects/rowtrail/#merge-zh)。B2 和 B4 都想在 14 点用同一间工作室。其中一场得留在原处，又挡住下一场的调动。最少要暂缓**两项**。把阈值设为 2，对照下面四个文件。
+
+| 数值证明 | 判断依据 |
+| --- | --- |
+| [预约](./examples/booking.proof.json) | **达标**。逐项看没有冲突，争用时段使两项改动暂缓。 |
+| [优先 B4](./examples/pinned.proof.json) | **超限**。指定把 14 点给 B4，另三场预约都得留在原时段。 |
+| [两场都要](./examples/blocked.proof.json) | **需核对**。两场预约只有一个可用位置。提高阈值也解决不了。 |
+| [服务台](./examples/desk.proof.json) | **超限**。三对请求各自有分歧。即使服务台不限数量也要暂缓三项。 |
+
+```sh
+node buildslip.cjs examples/booking.proof.json --limits examples/merge-limits.json --check --zh
+node buildslip.cjs examples/blocked.proof.json --limits examples/merge-limits.json --check --zh
+```
+
+第一条返回 0，第二条返回 1。用自己的文件时，在 RowTrail 三方合并中导出「数值证明」，或在命令行加 `--format proof`。BuildSlip 逐项检查分配是否允许、位置是否互斥，再验证总代价等于重新算出的下界。无解时，检查指定选择可用的全部位置是否确实不够。证明不成立返回 2。可行时，第一部分是保留指定条件、各项单独选择时至少要暂缓的数量。其余来自争用位置。
+
+数值证明只覆盖给出的分配问题。数字之间的关系仍可能暴露数据特征，请留在本机。持续集成时应在可信任务里，按约定的原表、主键、唯一组合和指定条件重新生成。单凭这份证明，无法确认原表及设置的来源。BuildSlip 的汇总不包含分配图。
 
 ## 两笔报价有冲突，为什么只差一笔？
 
@@ -56,7 +79,7 @@ node buildslip.cjs examples/npm.json --limits examples/npm-limits.json --check
 
 使用自己的项目时，在 OmitMap 中同时打开新旧锁文件，在「仅保存统计」中导出 JSON。命令行可用 `node omitmap.cjs current.json --before previous.json --format json`，不要加 `--details`。请使用默认根项目范围，选择所有平台，排除开发依赖，包含可选依赖和必需同级依赖。更改范围或缺少旧版时，检查会提示复核。移动到新目录算一次进入，同一位置只变更版本不计入。
 
-模拟移除不会降低实际进入数。报告自带上限也不会覆盖 BuildSlip 单独载入的规则。可参考[九项规则](./examples/all-limits.json)和[测试工作流](./.github/workflows/test.yml)，一次检查首页的六项报告、报价回放、新增行覆盖率和 npm 安装变化。
+模拟移除不会降低实际进入数。报告自带上限也不会覆盖 BuildSlip 单独载入的规则。可参考[十项规则](./examples/all-limits.json)和[测试工作流](./.github/workflows/test.yml)，一次检查首页的六项报告、报价回放、合并证明、新增行覆盖率和 npm 安装变化。
 
 ## 四个测试全部通过，哪两笔运费没有测到？
 
@@ -160,4 +183,4 @@ node buildslip.cjs examples/tests.json examples/timing.json examples/pixels.json
 - 性能和行覆盖率向下保留两位小数。行覆盖率根据 `total.lines.covered` 和 `total.lines.total` 重算。请继续保留项目自身的测试、无障碍和安全检查。
 - 工具不保存输入、不接入访问统计。在线版由 GitHub Pages 提供，处理敏感数据时可提前下载后断网使用。汇总使用固定标签、数值和状态。数量和时间分布本身仍可能敏感，请复核后再分享。
 
-[样例](./examples/)均为虚构数据。六份跨项目对比结果来自对应工具的自带样例。性能和覆盖率报告也使用虚构数据。[开发与联测](./CONTRIBUTING.md) · [MIT 许可](./LICENSE)
+[样例](./examples/)均为虚构数据。跨项目检查使用六款来源工具自带的样例。性能和覆盖率报告也使用虚构数据。[开发与联测](./CONTRIBUTING.md) · [MIT 许可](./LICENSE)

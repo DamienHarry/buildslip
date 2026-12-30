@@ -10,7 +10,8 @@ const BuildSlip=(function(input){
     coverage:{key:"minLineCoverage",source:"Istanbul",min:true,max:100},
     patch:{key:"minPatchCoverage",source:"BuildSlip",min:true,max:100},
     npm:{key:"maxNpmArrivals",source:"OmitMap",max:25000},
-    lag:{key:"maxUnreproducibleRows",source:"LagProof",max:100000}
+    lag:{key:"maxUnreproducibleRows",source:"LagProof",max:100000},
+    merge:{key:"maxHeldEdits",source:"RowTrail",max:100000}
   };
   const kinds=Object.freeze(Object.keys(metrics));
   for(const m of Object.values(metrics))Object.freeze(m);

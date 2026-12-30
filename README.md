@@ -2,7 +2,7 @@
 
 **Turn a pile of CI reports into one pull request summary.** Set limits, spot missing checks and share the numbers without copying paths, URLs or logs.
 
-[Try six reports](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [Replay six quotes](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag) · [Zero-growth npm update](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm) · [Check added lines](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [中文](./README.zh-CN.md) · [Offline HTML](./index.html) · [GitHub Action](#github-action) · [Sample Markdown](./docs/sample.md)
+[Try six reports](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [Check a three-way merge](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge) · [Replay six quotes](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag) · [Zero-growth npm update](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm) · [Check added lines](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [中文](./README.zh-CN.md) · [Offline HTML](./index.html) · [GitHub Action](#github-action) · [Sample Markdown](./docs/sample.md)
 
 [![BuildSlip shows six checks, four within their limits and two outside. The slow run missed its limit by 180 ms.](./docs/en.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/)
 
@@ -27,8 +27,31 @@ A positive margin means room to spare. A negative one is the distance to the lim
 - [RowTrail](https://github.com/DamienHarry/rowtrail) adds edited, added and removed rows. Set `maxChangedRows` and try the [seven changed rows](./examples/rows.json).
 - [OmitMap](https://github.com/DamienHarry/omitmap) counts newly reachable npm locations. Set `maxNpmArrivals` to cover dependencies that change places with existing ones.
 - [LagProof](https://github.com/DamienHarry/lagproof) checks whether saved revisions or values can share one refresh delay. Set `maxUnreproducibleRows` to limit the number left out even at the best delay.
+- [RowTrail three-way merge](https://github.com/DamienHarry/rowtrail/blob/main/docs/merge.md) checks how many edits must be put on hold under one set of constraints. Use a numerical proof with `maxHeldEdits`. This can run alongside a two-table comparison.
 
-Use a single JSON report per kind, 12 MiB each, up to nine kinds including patch coverage. For the last six formats use the named aggregate export. Raw HARs, screenshots, CSVs, execution traces and Playwright reporter files belong in the respective source tools. For Istanbul, select the `json-summary` reporter. For Lighthouse, select JSON output.
+Use a single JSON report per kind, 12 MiB each, up to ten kinds including patch coverage. For the six comparisons above the merge, use their aggregate exports. Raw HARs, screenshots, CSVs, execution traces and Playwright reporter files belong in the respective source tools. For Istanbul, select the `json-summary` reporter. For Lighthouse, select JSON output.
+
+## How many edits really need to wait?
+
+[![Two bookings compete for the same studio. The best feasible plan holds two changes, exactly at the limit.](./docs/merge.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge)
+
+[Try four scenarios](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge) or [inspect the original sheets](https://damienharry.github.io/DamienHarry/projects/rowtrail/#merge). B2 and B4 each request the same studio at 14:00. One booking must stay in place, blocking another move. The least possible loss is **two**. Set the limit to two and compare these files.
+
+| Numerical proof | What the numbers mean |
+| --- | --- |
+| [Bookings](./examples/booking.proof.json) | **Pass**. No edit conflicts on its own. Sharing slots costs two. |
+| [Prioritize B4](./examples/pinned.proof.json) | **Over**. Reserving 14:00 for B4 forces three other bookings to stay put. |
+| [Require both](./examples/blocked.proof.json) | **Review**. Two decisions have only one target. No threshold makes this feasible. |
+| [Desk edits](./examples/desk.proof.json) | **Over**. Three pairs disagree directly. The total is three even before enforcing unique desks. |
+
+```sh
+node buildslip.cjs examples/booking.proof.json --limits examples/merge-limits.json --check
+node buildslip.cjs examples/blocked.proof.json --limits examples/merge-limits.json --check
+```
+
+The first exits 0, the second exits 1. To generate a file, choose **Numerical proof** in RowTrail or run its three-way CLI with `--format proof`. BuildSlip checks that every decision has a valid choice, the targets are distinct and the cost equals a recomputed lower bound. A blocked proof must show a set with too few targets. Invalid proofs exit 2. The first part of a feasible total is what each decision would cost alone **with the current pins**. The rest comes from competition for targets.
+
+A proof describes the reduced assignment. Its numbers can still reveal relationships. Keep it local and regenerate it in a trusted job from the intended tables, keys, unique fields and pins. The proof alone cannot confirm those choices or authenticate the tables. The exported BuildSlip summary omits the graph.
 
 ## Why does a two-row conflict count as one miss?
 
@@ -56,7 +79,7 @@ node buildslip.cjs examples/npm.json --limits examples/npm-limits.json --check
 
 For your own project use **Save counts only → JSON** in OmitMap with a baseline. The CLI equivalent is `node omitmap.cjs current.json --before previous.json --format json`. Keep `--details` off. The default root scope uses all platforms and follows optional and required peer requests, excluding development dependencies. A different scope or missing baseline needs review. A move to another path counts as an arrival. A version change at the same reachable location contributes no new path.
 
-Only actual arrivals count. A hypothetical cut or a limit embedded in an OmitMap report cannot override a BuildSlip limit. [This nine-check policy](./examples/all-limits.json) and the [test workflow](./.github/workflows/test.yml) show how to combine it with the six landing-page checks, the replay and patch coverage.
+Only actual arrivals count. A hypothetical cut or a limit embedded in an OmitMap report cannot override a BuildSlip limit. [This ten-check policy](./examples/all-limits.json) and the [test workflow](./.github/workflows/test.yml) show how to combine it with the six landing-page checks, the replay, merge verification and patch coverage.
 
 ## What did this patch leave untested?
 
@@ -138,4 +161,4 @@ For a patch-only job, provide the two files and a trusted limit such as [this po
 - Performance and line coverage use two decimal places, rounded down. Line coverage is recomputed from `total.lines.covered` and `total.lines.total`. Keep existing test, accessibility and security checks in CI.
 - The browser uses neither storage nor telemetry. Opening the hosted page contacts GitHub Pages. For sensitive inputs, use the downloaded app offline. Exports contain fixed labels, numeric facts and status codes. Counts and timing patterns can still be confidential. Review the preview before sharing.
 
-The [examples](./examples/) are synthetic. The six cross-project comparisons use public examples from the source tools. The performance and coverage inputs are fictional. [Development and integration checks](./CONTRIBUTING.md) · [MIT license](./LICENSE)
+The [examples](./examples/) are synthetic. The cross-project checks use public examples from six source tools. The performance and coverage inputs are fictional. [Development and integration checks](./CONTRIBUTING.md) · [MIT license](./LICENSE)

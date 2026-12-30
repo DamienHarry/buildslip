@@ -1,5 +1,5 @@
 name: BuildSlip
-description: Check nine types of CI evidence, including price replays, npm arrivals and patch coverage. Omit paths from the summary.
+description: Check ten types of CI evidence, including merge proofs, price replays, npm arrivals and patch coverage. Omit paths from the summary.
 author: DamienHarry
 branding:
   icon: clipboard

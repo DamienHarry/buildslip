@@ -8,5 +8,6 @@
   "minLineCoverage": 90,
   "minPatchCoverage": 80,
   "maxNpmArrivals": 0,
-  "maxUnreproducibleRows": 0
+  "maxUnreproducibleRows": 0,
+  "maxHeldEdits": 2
 }

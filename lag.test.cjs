@@ -83,10 +83,10 @@ test("contradictory totals, flags, unsupported grids and detailed inputs fail cl
   invalid(v=>v.schema="lagproof.counts.v2","lagDetails");
 });
 
-test("all nine inputs agree across CLI and action, with no amounts, record numbers or current delay",t=>{
+test("all ten inputs agree across CLI and action, with no amounts, record numbers or current delay",t=>{
   const dir=fs.mkdtempSync(path.join(os.tmpdir(),"buildslip-lag-"));
   t.after(()=>fs.rmSync(dir,{recursive:true,force:true}));
-  const files=["tests","timing","pixels","rows","lighthouse","coverage","npm","lag"].map(n=>"examples/"+n+".json");
+  const files=["tests","timing","pixels","rows","lighthouse","coverage","npm","lag","booking.proof"].map(n=>"examples/"+n+".json");
   const limits="examples/all-limits.json",patch="examples/change/shipping.diff",lines="examples/change/current.info";
   const args=["buildslip.cjs",...files,"--limits",limits,"--patch",patch,"--line-report",lines,"--check"];
   for(const zh of [false,true]){
@@ -99,7 +99,7 @@ test("all nine inputs agree across CLI and action, with no amounts, record numbe
     const action=spawnSync(process.execPath,["action.cjs"],{cwd:__dirname,encoding:"utf8",env});
     a.equal(action.status,0);
     a.equal(fs.readFileSync(summary,"utf8").trim(),cli.stdout.trim());
-    a.match(fs.readFileSync(outputs,"utf8"),/verdict=review\npassed=4\nover=4\nreview=1\nmissing=0\nunset=0/);
+    a.match(fs.readFileSync(outputs,"utf8"),/verdict=review\npassed=5\nover=4\nreview=1\nmissing=0\nunset=0/);
   }
   const v=example();v.delayMs=43260000;
   const data=review(v);
