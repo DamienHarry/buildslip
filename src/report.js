@@ -99,7 +99,8 @@ const SlipReport=(function(core){
         case "merge":{
           if(f.required!==undefined)return zh?
             fmt(f.required)+" 组选择只剩 "+fmt(f.available)+" 个目标":
-            fmt(f.required)+" decisions, "+fmt(f.available)+" available targets";
+            fmt(f.required)+(f.required===1?" decision, ":" decisions, ")+
+            fmt(f.available)+(f.available===1?" available target":" available targets");
           return zh?"逐项至少暂缓 "+fmt(f.independent)+" 项，共用位置再增加 "+fmt(f.competition)+
             " 项。验证下界为 "+fmt(f.lowerBound):
             fmt(f.independent)+" unavoidable separately, "+fmt(f.competition)+

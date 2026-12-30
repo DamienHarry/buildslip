@@ -8,6 +8,10 @@ const help=[
   "Usage: node buildslip.cjs [REPORT.json ...] [options]",
   "",
   "Read up to twelve JSON reports. No network, package install or GitHub login.",
+  "  --demo               Use only the six sample reports and limits",
+  "  --stdin              Read one UTF-8 report from a pipe (12 MiB maximum)",
+  "  --max-held N         Allow at most N held edits in a RowTrail proof",
+  "                       Equivalent to a limits file with only maxHeldEdits",
   "  --limits FILE        Trusted BuildSlip limits, separate from report inputs",
   "  --format TYPE        markdown (default), json, html or limits",
   "  --patch FILE         Complete unified Git diff (text)",
@@ -50,11 +54,16 @@ function read(file,root,policy,raw=false){
   }catch(e){throw e instanceof SlipError?e:new SlipError("file");}
   finally{if(fd!==undefined)fs.closeSync(fd);}
 }
-function collect(files,config,root,change){
-  need(files.length||config||change,"empty");
-  need(files.length+Number(!!change)<=input.maxFiles,"size");
-  const limits=config?core.limits(read(config,root,true)):{};
-  const signals=files.map(file=>input.project(read(file,root,false)));
+function collect(files,config,root,change,extra={}){
+  const {piped,maxHeld,demo}=extra;
+  need(files.length||config||change||piped||demo,"empty");
+  need(files.length+Number(!!change)+Number(!!piped)<=input.maxFiles,"size");
+  const sample=demo?require("./src/sample.cjs"):null;
+  const limits=sample?core.limits(sample.limits):config?core.limits(read(config,root,true)):
+    maxHeld!==undefined?core.limits({format:core.format,maxHeldEdits:maxHeld}):{};
+  const signals=sample?sample.reports.map(value=>input.project(value)):
+    files.map(file=>input.project(read(file,root,false)));
+  if(piped)signals.push(input.project(input.parse(piped)));
   let local;
   if(change){
     const delta=read(change.patch,root,false,true);
@@ -68,17 +77,19 @@ function collect(files,config,root,change){
 }
 function parseArgs(argv){
   const flags=new Set(),files=[];
-  let type="markdown",config,rest=false,patch,lineReport,coverageRoot;
+  let type="markdown",config,rest=false,patch,lineReport,coverageRoot,maxHeld;
   for(let i=0;i<argv.length;i++){
     const arg=argv[i];
     if(!rest&&arg==="--"){rest=true;continue;}
     if(rest||!arg.startsWith("-")){files.push(arg);continue;}
-    if(!["--format","--limits","--zh","--check","--patch","--line-report","--coverage-root"].includes(arg)||flags.has(arg))throw Error();
+    if(!["--format","--limits","--zh","--check","--patch","--line-report","--coverage-root",
+      "--stdin","--max-held","--demo"].includes(arg)||flags.has(arg))throw Error();
     flags.add(arg);
-    if(arg!=="--zh"&&arg!=="--check"){
+    if(!["--zh","--check","--stdin","--demo"].includes(arg)){
       const token=argv[++i];
       if(!token||token.startsWith("-"))throw Error();
       if(arg==="--limits")config=token;
+      else if(arg==="--max-held")maxHeld=core.fromText("merge",token);
       else if(arg==="--patch")patch=token;
       else if(arg==="--line-report")lineReport=token;
       else if(arg==="--coverage-root")coverageRoot=token;
@@ -86,12 +97,15 @@ function parseArgs(argv){
     }
   }
   const standalone=type==="patch"||type==="line-map";
-  if(!!patch!==!!lineReport||(!patch&&coverageRoot)||(!files.length&&!config&&!patch)||
+  const stdin=flags.has("--stdin"),demo=flags.has("--demo");
+  if(demo&&(stdin||config||files.length||patch||maxHeld!==undefined))throw Error();
+  if(maxHeld!==undefined&&(config||standalone||(!stdin&&!files.length)))throw Error();
+  if(!!patch!==!!lineReport||(!patch&&coverageRoot)||(!files.length&&!config&&!patch&&!stdin&&!demo)||
     (!standalone&&!["markdown","html","json","limits"].includes(type))||
     (type==="limits"&&flags.has("--check"))||
-    (standalone&&(!patch||config||files.length||flags.has("--check"))))throw Error();
+    (standalone&&(!patch||config||files.length||stdin||flags.has("--check"))))throw Error();
   const change=patch?{patch,lineReport,coverageRoot}:undefined;
-  return {files,config,type,change,zh:flags.has("--zh"),check:flags.has("--check")};
+  return {files,config,type,change,stdin,maxHeld,demo,zh:flags.has("--zh"),check:flags.has("--check")};
 }
 function lineMap(local){
   // Paths and LCOV test names may be referenced by many thousands of rows.
@@ -106,10 +120,22 @@ function lineMap(local){
   }
   return {format:"buildslip-local/1",source:local.kind,context:local.context,rows};
 }
-function main(args){
+async function readPipe(stream){
+  if(stream.isTTY)throw new SlipError("file");
+  const chunks=[];
+  let length=0;
+  for await(const chunk of stream){
+    length+=chunk.length;
+    need(length<=input.maxBytes,"size");
+    chunks.push(chunk);
+  }
+  return Buffer.concat(chunks,length);
+}
+async function main(args){
   if(args.length===1&&args[0]==="--help"){process.stdout.write(help);return 0;}
-  const {files,config,type,zh,check,change}=parseArgs(args);
-  const {limits,reports,data,local}=collect(files,config,undefined,change);
+  const {files,config,type,zh,check,change,stdin,maxHeld,demo}=parseArgs(args);
+  const piped=stdin?await readPipe(process.stdin):undefined;
+  const {limits,reports,data,local}=collect(files,config,undefined,change,{piped,maxHeld,demo});
   const r=report.make(zh);
   const json=v=>JSON.stringify(v,null,2)+"\n";
   const result=type==="patch"?json(local.counts):
@@ -121,11 +147,10 @@ function main(args){
 }
 if(require.main===module){
   const args=process.argv.slice(2);
-  try{process.exitCode=main(args);}
-  catch(err){
+  main(args).then(code=>{process.exitCode=code;}).catch(err=>{
     const zh=args.includes("--zh");
     const message=err instanceof SlipError?err.local(zh):zh?"请用 --help 核对参数。":"Check arguments with --help.";
     console.error("BuildSlip · "+message);process.exitCode=2;
-  }
+  });
 }
 module.exports={collect,parseArgs};
