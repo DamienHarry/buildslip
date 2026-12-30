@@ -2,9 +2,9 @@
 "use strict";
 const SlipInput=(()=>{
   const maxBytes=12*1024*1024;
-  const maxFiles=10;
+  const maxFiles=11;
   const messages={
-    size:["Use up to ten reports, 12 MiB each. A limits file may be up to 64 KiB.","最多十份报告，每份不超过 12 MiB。规则文件上限 64 KiB。"],
+    size:["Use up to eleven reports, 12 MiB each. A limits file may be up to 64 KiB.","最多十一份报告，每份不超过 12 MiB。规则文件上限 64 KiB。"],
     mapSize:["Local line map is too large. Export patch counts instead.","本地逐行明细过大，请改用新增行统计。"],
     patchInput:["Check the unified Git patch, coverage report and path prefix.","请核对 Git 差异、覆盖率报告和路径前缀。"],
     file:["Choose readable local files.","请选择可读的本地文件。"],
@@ -16,6 +16,8 @@ const SlipInput=(()=>{
       "分配或数值证明无法通过验证，请从 RowTrail 重新导出。"],
     needProof:["Choose Numerical proof in RowTrail’s 3-way merge. Leave review, decisions and source data local.",
       "请在 RowTrail 三方合并中导出数值证明，明细、决定文件及原表留在本机。"],
+    icuDetails:["Use PluralDeck Counts only. Keep translations, fixtures and detailed reports local.",
+      "请只使用 PluralDeck 统计。文案、回放用例和明细报告请留在本机。"],
     lagDetails:["Use the LagProof counts export. Leave the detailed report and source tables local.",
       "请使用 LagProof 的统计 JSON。将逐行报告和原始表格留在本机。"],
     npmDetails:["Export counts from OmitMap without --details. Keep private package paths local.",
@@ -41,7 +43,7 @@ const SlipInput=(()=>{
   // JSON.parse accepts duplicate names. Check each object independently,
   // including escaped spellings, before using the normalized values.
   // Syntax was already validated, so a string followed by a colon is a key.
-  function uniqueKeys(text,integerProof){
+  function uniqueKeys(text,integerProof,counts,limits){
     const stack=[];
     let count=0;
     for(let i=0;i<text.length;i++){
@@ -50,6 +52,7 @@ const SlipInput=(()=>{
       // Match the independent Python verifier's integer tokens. Strings
       // (including escapes in the format name) are skipped below.
       if(integerProof&&(c==="."||c==="e"||c==="E"))throw new SlipError("proof");
+      if(counts&&(c==="."||(c==="e"||c==="E")&&/[0-9]/.test(text[i-1])))throw new SlipError("invalid");
       if(c==="{"||c==="["){
         need(stack.length<100,"depth");
         stack.push(c==="["?null:new Set());
@@ -62,6 +65,11 @@ const SlipInput=(()=>{
         if(text[i+1]!==":")continue;
         need(++count<=500_000&&end-start<=65536,"depth");
         const key=JSON.parse(text.slice(start,end)),keys=stack.at(-1);
+        if(limits&&stack.length===1&&["maxMissedBranches","minReachableBranches"].includes(key)){
+          // Preserve the integer token even when JSON.parse rounds a decimal.
+          const token=/:\s*[0-9]+\s*[,}]/y;
+          token.lastIndex=i+1;need(token.test(text),"policy");
+        }
         need(!keys.has(key),"repeated");
         keys.add(key);
       }
@@ -74,7 +82,7 @@ const SlipInput=(()=>{
       text=new TextDecoder("utf-8",{fatal:true}).decode(bytes);
       value=JSON.parse(text);
     }catch{throw new SlipError("json");}
-    uniqueKeys(text,value?.format==="rowtrail-assignment/1");
+    uniqueKeys(text,value?.format==="rowtrail-assignment/1",value?.format==="pluraldeck-counts/1",policy);
     return value;
   }
 
@@ -377,6 +385,47 @@ const SlipInput=(()=>{
     return {kind:"merge",value:cost,reasons:[],
       facts:{decisions:units.length,independent:base,competition:cost-base,lowerBound:bound}};
   }
+  // One PluralDeck counts export drives two independent checks. A test
+  // suite can lose reachability while still displaying 100% coverage.
+  function localization(v){
+    exact(v,"format languages messages variables combinations permitted groups patterns branches reachable outside saved pinned covered missed plans");
+    const positive=(x,max)=>integer(x,max)&&x>0;
+    const units=x=>{
+      need(typeof x==="string"&&/^[1-9][0-9]{0,44}$/.test(x));
+      return BigInt(x);
+    };
+    const {languages,messages,variables,patterns,groups,branches,reachable,covered,missed,outside,saved,pinned,plans}=v;
+    need(positive(languages,12)&&positive(messages,32)&&positive(variables,12)&&
+      positive(groups,50000)&&positive(patterns,4096)&&patterns<=groups&&
+      positive(branches,384)&&positive(reachable,branches)&&integer(covered,reachable)&&
+      integer(missed,reachable)&&covered+missed===reachable&&integer(saved,512)&&integer(pinned,saved)&&
+      (saved===0)===(covered===0));
+    const permitted=units(v.permitted),combinations=units(v.combinations);
+    need(combinations<=5001n**BigInt(variables)&&permitted<=combinations&&
+      BigInt(groups)<=combinations&&BigInt(Math.max(patterns,saved))<=permitted);
+    exact(outside,"domain parent excluded");
+    const {domain,parent,excluded}=outside;
+    need(integers(outside,"domain parent excluded",branches)&&
+      reachable+domain+parent+excluded===branches&&(!excluded||permitted<combinations));
+    exact(plans,"compact append");
+    for(const type of ["compact","append"]){
+      const p=plans[type],fixed=type==="compact"?pinned:saved;
+      exact(p,"cases kept added lower minimal reuseProven");
+      need(integers(p,"cases kept added lower",896)&&p.cases>0&&p.lower>0&&
+        p.lower>=fixed&&p.lower<=p.cases&&BigInt(p.cases)<=permitted&&p.added<=reachable&&
+        p.kept>=fixed&&p.kept<=saved&&p.kept+p.added===p.cases&&
+        (!missed||p.added>0)&&p.minimal===(p.lower===p.cases)&&
+        typeof p.reuseProven==="boolean"&&(!p.reuseProven||p.minimal));
+    }
+    const {compact,append}=plans;
+    need(append.added<=missed&&(!missed||append.lower>saved)&&
+      compact.cases<=append.cases&&compact.added>=append.lower-saved&&
+      append.added<=patterns&&compact.added<=patterns&&compact.lower<=pinned+patterns);
+    // Keep neither original argument names nor exact domain volumes.
+    return {kind:"icu",value:missed,reasons:[],
+      facts:{languages,messages,saved,covered,reachable,branches,domain,parent,excluded,
+        keep:append.added,keepMin:append.lower-saved,compact:compact.cases,compactMin:compact.lower}};
+  }
   function project(v){
     need(object(v),"unknown");
     if(typeof v.schema==="string"&&v.schema.startsWith("lagproof.")){
@@ -388,6 +437,10 @@ const SlipInput=(()=>{
       return npm(v);
     }
     if(has(v,"format")){
+      if(typeof v.format==="string"&&v.format.startsWith("pluraldeck")){
+        need(v.format==="pluraldeck-counts/1","icuDetails");
+        return localization(v);
+      }
       switch(v.format){
         case "suite-delta/1":return tests(v);
         case "har-silhouette-compare/1":return timing(v);
@@ -413,6 +466,10 @@ const SlipInput=(()=>{
     for(const item of items){
       need(!has(reports,item.kind),"duplicate");
       reports[item.kind]=item;
+      if(item.kind==="icu"){
+        const {branches,reachable,domain,parent,excluded}=item.facts;
+        reports.reach={kind:"reach",value:reachable,reasons:[],facts:{branches,domain,parent,excluded}};
+      }
     }
     return reports;
   }

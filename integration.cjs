@@ -1,5 +1,5 @@
 "use strict";
-// Optional. Runs the source code in six explicitly supplied local checkouts.
+// Optional. Runs the source code in seven explicitly supplied local checkouts.
 // Use only a directory containing checkouts you reviewed and trust.
 const fs=require("node:fs"),path=require("node:path");
 const assert=require("node:assert/strict");
@@ -252,4 +252,69 @@ console.log(checked+" OmitMap reports · compared arrivals, missing baselines, s
   }
   assert.ok(Object.values(outcomes).every(n=>n>0));
   console.log("2000 RowTrail assignments · proved optima and shortages, rejected altered proofs.",outcomes);
+}
+
+// Independently enumerate the library's 96 inputs using one rule per
+// visible decision. Do not read the planner's branch ids or masks here.
+{
+  const pd=source("pluraldeck","core.cjs");
+  const example=name=>pd.decode(Buffer.from(read("pluraldeck",name+".json")));
+  for(const [name,project] of [["original","locker"],["fixed","locker.compact"],["narrow","locker.narrow"]]){
+    assert.deepEqual(pd.summary(pd.audit(example(project))),expected("pluraldeck-"+name));
+  }
+  const locker=example("locker"),all=[];
+  for(const mode of ["locker","desk"])for(const pass of ["guest","member"])
+    for(let books=1;books<=24;books++)all.push({mode,pass,books});
+  const rules={en:new Intl.PluralRules("en"),pl:new Intl.PluralRules("pl")};
+  function tally(rows){
+    const paths=new Set();
+    for(const {books,mode,pass} of rows){
+      for(const [locale,plurals] of Object.entries(rules)){
+        paths.add(locale+"/ready/"+plurals.select(books));
+        paths.add(locale+"/collect/"+mode+"/"+plurals.select(books));
+      }
+      for(const language of ["pl","en","zh-CN"]){
+        paths.add(language+"/collect/"+mode);
+        paths.add(language+"/access/"+pass);
+        if(pass==="member")paths.add(language+"/access/member/"+mode);
+      }
+    }
+    return paths.size;
+  }
+  const verdicts=new Set();
+  for(let i=0;i<768;i++){
+    const pool=all.slice();
+    for(let end=pool.length;end>1;end--){
+      const j=rnd(end);
+      [pool[j],pool[end-1]]=[pool[end-1],pool[j]];
+    }
+    const exclude=pool.splice(0,rnd(61));
+    const tests=pool.slice(0,i%12===0?0:i%11===0?pool.length:rnd(15));
+    const pins=tests.map((_,j)=>j+1).filter(()=>i%16===0||rnd(4)===0);
+    const reached=tally(tests),possible=tally(pool);
+    const minimum=i%3===0?33:possible,maximum=i%2===0?0:possible-reached;
+    const group={...locker,tests,exclude,pins};
+    for(const work of [0,1800000]){
+      const run=pd.audit(group,{work}),counts=pd.summary(run);
+      const actual=core.assess(input.group([processReport(counts)]),{icu:maximum,reach:minimum});
+      assert.deepEqual(actual.rows.map(r=>r.value),[possible-reached,possible]);
+      assert.deepEqual(actual.rows.map(r=>r.state),[possible-reached<=maximum?"passed":"over",possible>=minimum?"passed":"over"]);
+      assert.equal(actual.rows[0].facts.excluded,33-possible);
+      verdicts.add(actual.rows.map(r=>r.state).join("/"));
+      for(const plan of ["append","compact"]){
+        const rows=run.plans[plan].rows.map(r=>run.asObject(r.values));
+        assert.equal(tally(rows),possible);
+        assert.ok(rows.every(row=>!exclude.some(r=>r.mode===row.mode&&r.pass===row.pass&&r.books===row.books)));
+      }
+      assert.doesNotMatch(render.make(!!(i%2)).markdown(actual),/książ|locker|guest|collect|book[s]?|ready/);
+    }
+  }
+  assert.equal(verdicts.size,4);
+  const domains=Object.fromEntries(Array.from({length:12},(_,i)=>["q"+i,{from:0,to:5000}]));
+  const huge={format:"pluraldeck/1",domains,
+    messages:{en:{a:"{q0, plural, one {# book} other {# books}}"}}};
+  const counts=pd.summary(pd.audit(huge));
+  assert.equal(counts.combinations,(5001n**12n).toString());
+  assert.equal(processReport(counts).value,2);
+  console.log("1536 PluralDeck counts · all four outcomes, exact and bounded plans, plus a 45-digit domain.");
 }

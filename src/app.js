@@ -2,6 +2,17 @@ const $=id=>document.getElementById(id),all=s=>Array.from(document.querySelector
 const core=BuildSlip,src=SlipInput;
 const pristine="<!doctype html>\n"+document.documentElement.outerHTML+"\n";
 const words={
+  tryIcu:["Test translations","检查多语言"],
+  icuHeading:["Can 32 / 32 fail?","32 / 32 也会失败？"],
+  icuSub:["Narrowing the scope gives six unchanged tests a perfect score. Try editing one case.",
+    "缩小范围后，同样六条用例也能全部覆盖。再试试只改一个输入。"],
+  caseoriginal:["Original","原始用例"],casenarrow:["Less scope","缩小范围"],casefixed:["Fix one case","修改用例"],
+  icuHintoriginal:["A 12-book pickup at the locker misses the Polish few option. The desk case cannot cover it.",
+    "自助柜取 12 本书没走到波兰语 few 分支。在前台取书无法覆盖它。"],
+  icuHintnarrow:["Excluding 12 possible inputs hides the missed option. The suite still covers only 32 branches.",
+    "排除 12 种有效输入后，漏测的分支被移出范围。原用例仍然只覆盖 32 个分支。"],
+  icuHintfixed:["Restore all 96 states. Change 12 books to 22 on the second case. Both checks pass at the original limits.",
+    "恢复全部 96 种输入。把第 2 条的 12 本改成 22 本，按原阈值两项都达标。"],
   tryMerge:["Verify a merge","验证合并"],
   mergeHeadingbooking:["Why hold two edits?","为什么要暂缓两项？"],
   mergeHeadingpinned:["What if B4 comes first?","优先 B4 会怎样？"],
@@ -51,8 +62,8 @@ const words={
   copy:["Copy Markdown","复制 Markdown"],copied:["Copied","复制成功"],preview:["Preview & export","预览与导出"],
   safe:["Numbers and fixed labels only. Review before sharing.","只保留数值与固定标签，分享前请复核。"],
   privacy:["No uploads or saved inputs.","不上传或保存输入。"],
-  emptyTitle:["Start a review","开始审查"],emptyBody:["Drop up to ten JSON reports at once, or load a limits file first. Each import replaces the previous reports.",
-    "一起拖入最多十份 JSON 报告，也可以先载入规则。每次导入会替换整组报告。"],
+  emptyTitle:["Start a review","开始审查"],emptyBody:["Drop up to eleven JSON reports at once, or load a limits file first. Each import replaces the previous reports.",
+    "一起拖入最多十一份 JSON 报告，也可以先载入规则。每次导入会替换整组报告。"],
   formats:["Supported reports","支持的格式"],demo:["Load example","载入示例"],clear:["Clear","清空"],close:["Close","关闭"],
   maximum:["Maximum","上限"],minimum:["Minimum","下限"],invalid:["Check the limits","请核对阈值"],
   invalidTip:["Use a whole number from 0 to ","请输入整数，范围为 0 至 "],
@@ -61,8 +72,8 @@ const words={
   reportOnly:["Choose a report before exporting.","请先选择一份报告。"],
   loadingLabel:["Reading locally…","正在本机读取…"],preserved:["The previous view was kept.","已保留原有视图。"],
   first:["The first real import clears the example, including its limits.","首次载入真实文件会清除示例及其规则。"],
-  help1:["Choose one JSON report per check. A new batch replaces all reports and keeps your own limits. Load a trusted limits file separately. Input files have a 12 MiB limit each.",
-    "每个检查项限一份 JSON。一次载入整组报告，原报告全部替换，自定阈值保留。请单独载入可信的规则文件。每份报告不超过 12 MiB。"],
+  help1:["Choose one JSON report per source type. A new batch replaces all reports and keeps your own limits. Load a trusted limits file separately. Input files have a 12 MiB limit each.",
+    "每种来源限一份 JSON。一次载入整组报告，原报告全部替换，自定阈值保留。请单独载入可信的规则文件。每份报告不超过 12 MiB。"],
   help2:["Set limits directly in the list. A saved limit also requires that report next time. Fill blank limits uses the current measurements as a draft. Review it before using it in CI.",
     "直接在列表里设置阈值。保存了某项规则，下一次就会要求提供对应报告。「补齐空阈值」使用本次数值起草规则，接入持续集成前请复核。"],
   help3:["Select a check to see its basis. In the example, change the span limit from 250 to 430 ms. The timing passes at equality, but four clean tests are still lost.",
@@ -79,6 +90,7 @@ const words={
   exampleMode:["Sample limits","示例规则"],sourceGuide:["Report formats","报告格式"]
 };
 const helpFormats={
+  icu:["PluralDeck Counts checks both missed branches and the size of the reachable set","一份 PluralDeck 统计同时核对遗漏数量和可达分支总数"],
   merge:["RowTrail numerical proof from a three-way merge","RowTrail 三方合并导出的数值证明"],
   lag:["LagProof counts with saved versions or values","LagProof 带已保存版本或数值的统计 JSON"],
   npm:["OmitMap counts from two locks using the default scope","OmitMap 默认范围下的双锁文件统计"],
@@ -91,6 +103,10 @@ const helpFormats={
   coverage:["Istanbul / nyc coverage-summary.json","Istanbul / nyc 的 coverage-summary.json"]
 };
 const formulas={
+  icu:["Uses saved or replayed inputs before any suggested edits. Review the actual language and message in PluralDeck.",
+    "按当前用例计算，未采用的建议不计入覆盖。请在 PluralDeck 核对具体语言和文案。"],
+  reach:["Set a minimum from a trusted run. An unchanged size can hide different branches. Check the domain, messages and locale list in PluralDeck.",
+    "请按可信记录设置下限。数量相同仍可能对应不同分支，需在 PluralDeck 复核取值范围、文案和语言列表。"],
   merge:["Checks the assignment and its lower bound, or verifies a shortage. Confirm the private inputs, rules and pins in RowTrail.",
     "核对分配与下界，或验证位置不足。原始输入、规则及指定项请在 RowTrail 核对。"],
   lag:["Use one delay across all events. Subtract the best matching count on this grid from the total. Check the grid and match mode in LagProof. A fit does not prove which delay was used.",
@@ -113,7 +129,7 @@ const formulas={
   coverage:["Covered lines divided by total lines. The percentage is rounded down to two decimals.",
     "已覆盖行数除以总行数，百分数向下取两位小数。"]
 };
-let zh=["#npm-zh","#lag-zh","#merge-zh"].includes(location.hash)||/^zh/i.test(navigator.language),r=SlipReport.make(zh);
+let zh=["#icu-zh","#npm-zh","#lag-zh","#merge-zh"].includes(location.hash)||/^zh/i.test(navigator.language),r=SlipReport.make(zh);
 const t=k=>words[k]?words[k][+zh]:r.t(k);
 let reports={},limits={},saved={},editing={},demo=false,changed=false,data=null,loading=false;
 let generation=0,revision=0,copyReset;
@@ -144,7 +160,10 @@ function translate(){
   for(const node of all("[data-aria]")){
     node.title=t(node.dataset.aria);node.setAttribute("aria-label",node.title);
   }
-  if(demo&&reports.merge){
+  if(demo&&reports.icu){
+    document.querySelector('[data-t=headline]').textContent=t("icuHeading");
+    document.querySelector('[data-t=sub]').textContent=t("icuSub");
+  }else if(demo&&reports.merge){
     document.querySelector('[data-t=headline]').textContent=t("mergeHeading"+proofCase);
     document.querySelector('[data-t=sub]').textContent=t("mergeSub"+proofCase);
   }else if(demo&&reports.lag){
@@ -173,17 +192,17 @@ function measurement(kind){
   const screen=el("span","sr",t("reading")+" ");
   value.append(screen,el("strong","number"));
   const input=el("input");
-  input.type="text";input.inputMode=field.min?"decimal":"numeric";input.autocomplete="off";
+  input.type="text";input.inputMode=field.min&&!field.integer?"decimal":"numeric";input.autocomplete="off";
   input.maxLength=15;input.placeholder="—";input.id="input-"+kind;
   input.setAttribute("aria-label",name+" · "+t(field.min?"minimum":"maximum")+
-    (kind==="timing"?" ms":field.min?" %":""));
+    (kind==="timing"?" ms":field.min&&!field.integer?" %":""));
   input.value=editing[kind]??String(limits[kind]??"");
   input.readOnly=!reports[kind];input.disabled=loading;
   const limit=el("label","limit");
   limit.append(el("span","op",field.min?"≥":"≤"),input);
   const result=el("span","result");
   const reason=el("p","invalid");reason.id="warning-"+kind;reason.hidden=true;
-  reason.textContent=field.min?t("decimalTip"):t("invalidTip")+r.fmt(field.max)+(zh?"。":".");
+  reason.textContent=field.min&&!field.integer?t("decimalTip"):t("invalidTip")+r.fmt(field.max)+(zh?"。":".");
   input.setAttribute("aria-describedby",reason.id);
   input.oninput=()=>{
     editing[kind]=input.value;
@@ -326,6 +345,48 @@ function mergeGraph(f){
   if(demo)chart.append(el("p","proofHint",t("basis"+proofCase)));
   return chart;
 }
+let translationCase="narrow";
+function translationGraph(f){
+  const chart=el("div","proofGraph icuGraph");
+  if(demo){
+    const group=el("div","flex proofCases");
+    for(const key of Object.keys(icuSample.cases)){
+      const b=button("case"+key,"icu-"+key,()=>{
+        if(loading||!demo||!reports.icu||translationCase===key)return;
+        translationCase=key;
+        reports=src.group([src.project(icuSample.cases[key])]);
+        notice();translate();refresh();
+        $("icu-"+key).focus({preventScroll:true});
+      });
+      b.setAttribute("aria-pressed",String(key===translationCase));
+      b.disabled=loading;group.append(b);
+    }
+    chart.append(group);
+  }
+  const summary=el("div","spread icuSummary");
+  summary.append(el("strong",null,r.fmt(f.covered)+" / "+r.fmt(f.reachable)),
+    el("span",null,(zh?"覆盖率 ":"Coverage ")+r.fmt(f.covered/f.reachable*100)+"%"));
+  const bar=el("div","icuTrack"),legend=el("div","flex icuLegend");
+  bar.setAttribute("aria-hidden","true");
+  const segments=[
+    ["hit",f.covered,zh?"覆盖":"reached"],
+    ["miss",f.reachable-f.covered,zh?"漏测":"missed"],
+    ["out",f.branches-f.reachable,zh?"范围外":"out of scope"]
+  ];
+  for(const [cls,n,label] of segments){
+    const part=el("span",cls);part.append(el("i"),r.fmt(n)+" "+label);legend.append(part);
+    const cells=f.branches<=48?n:Number(n>0);
+    for(let i=0;i<cells;i++){
+      const block=el("i",cls);
+      if(f.branches>48)block.style.flexGrow=String(n);
+      bar.append(block);
+    }
+  }
+  if(f.branches>48)bar.classList.add("dense");
+  chart.append(summary,bar,legend);
+  if(demo)chart.append(el("p","proofHint",t("icuHint"+translationCase)));
+  return chart;
+}
 function updateCard(row,invalid){
   const panel=$("check-"+row.kind);
   const state=invalid?"invalid":row.state;
@@ -337,9 +398,10 @@ function updateCard(row,invalid){
   if(row.kind==="npm"&&row.facts.baseline!==undefined){
     tip.prepend(npmGraph(row.facts));
   }
+  if(row.kind==="icu"&&row.facts.branches!==undefined)tip.prepend(translationGraph(row.facts));
   if(row.kind==="lag"&&row.facts.best!==undefined)tip.prepend(lagGraph(row.facts));
   if(row.kind==="merge"&&row.facts.decisions!==undefined)tip.prepend(mergeGraph(row.facts));
-  if((row.reasons.length||["npm","lag","merge"].includes(row.kind)&&demo)&&tip.hidden&&!tip.dataset.seen){
+  if((row.reasons.length||["npm","lag","merge","icu"].includes(row.kind)&&demo)&&tip.hidden&&!tip.dataset.seen){
     tip.dataset.seen="1";tip.hidden=false;
     panel.querySelector(".more").setAttribute("aria-expanded","true");
   }
@@ -359,7 +421,8 @@ function refresh(){
   $("open").disabled=$("loadLimits").disabled=$("inspectPatch").disabled=loading;
   $("clear").disabled=empty&&!loading;
   $("stage").hidden=empty;$("empty").hidden=!empty;
-  $("sample").hidden=!demo;$("example").hidden=demo&&!changed&&!reports.patch&&!reports.npm&&!reports.lag&&!reports.merge;
+  $("sample").hidden=!demo;$("example").hidden=demo&&!changed&&!reports.patch&&!reports.npm&&!reports.lag&&!reports.merge&&!reports.icu;
+  $("tryIcu").hidden=loading||!!reports.icu||!demo&&!empty;
   $("tryMerge").hidden=loading||!!reports.merge||!demo&&!empty;
   $("tryLag").hidden=loading||!!reports.lag||!demo&&!empty;
   $("tryNpm").hidden=loading||!!reports.npm||!demo&&!empty;
@@ -405,6 +468,10 @@ function loadDemo(){
   setRun(src.group(sample.files.map(src.project)),core.limits(sample.limits),true);
 }
 
+function loadIcuDemo(){
+  generation++;translationCase="narrow";
+  setRun(src.group([src.project(icuSample.cases.narrow)]),core.limits(icuSample.limits),true);
+}
 function loadMergeDemo(){
   generation++;proofCase="booking";
   setRun(src.group([src.project(mergeSample.cases.booking)]),core.limits(mergeSample.limits),true);
@@ -464,7 +531,7 @@ function guide(){
   const root=modal("guide");
   root.append(el("p",null,t("help1")),el("p",null,t("first")),el("h3",null,t("sourceGuide")));
   const list=el("ul");
-  for(const key of core.kinds)list.append(el("li",null,helpFormats[key][+zh]));
+  for(const key of core.kinds)if(helpFormats[key])list.append(el("li",null,helpFormats[key][+zh]));
   root.append(list,el("p",null,t("help2")),el("p",null,t("help3")),el("p",null,t("help4")));
 }
 const json=data=>JSON.stringify(data,null,2)+"\n";
@@ -506,6 +573,11 @@ $("lang").onclick=()=>{
   if(loading)notice(t("loadingLabel"));
 };
 $("example").onclick=loadDemo;
+$("tryIcu").onclick=()=>{
+  if(loading||(!demo&&(Object.keys(reports).length||Object.keys(limits).length)))return;
+  loadIcuDemo();
+  const label=$("check-icu").querySelector(".more");label.focus();label.scrollIntoView({block:"center"});
+};
 $("tryMerge").onclick=()=>{
   if(loading||(!demo&&(Object.keys(reports).length||Object.keys(limits).length)))return;
   loadMergeDemo();
@@ -553,5 +625,6 @@ document.addEventListener("drop",event=>{
 });
 if(["#npm","#npm-zh"].includes(location.hash))loadNpmDemo();
 else if(["#merge","#merge-zh"].includes(location.hash))loadMergeDemo();
+else if(["#icu","#icu-zh"].includes(location.hash))loadIcuDemo();
 else if(["#lag","#lag-zh"].includes(location.hash))loadLagDemo();
 else loadDemo();

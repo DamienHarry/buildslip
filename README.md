@@ -2,7 +2,7 @@
 
 **Turn a pile of CI reports into one pull request summary.** Set limits, spot missing checks and share the numbers without copying paths, URLs or logs.
 
-[Try six reports](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [Check a three-way merge](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge) · [Replay six quotes](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag) · [Zero-growth npm update](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm) · [Check added lines](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [中文](./README.zh-CN.md) · [Offline HTML](./index.html) · [GitHub Action](#github-action) · [Sample Markdown](./docs/sample.md)
+[Try six reports](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [Why 100% can fail](https://damienharry.github.io/DamienHarry/demos/buildslip/#icu) · [Check a three-way merge](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge) · [Replay six quotes](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag) · [Zero-growth npm update](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm) · [Check added lines](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [中文](./README.zh-CN.md) · [Offline HTML](./index.html) · [GitHub Action](#github-action) · [Sample Markdown](./docs/sample.md)
 
 [![BuildSlip shows six checks, four within their limits and two outside. The slow run missed its limit by 180 ms.](./docs/en.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/)
 
@@ -10,7 +10,7 @@ The example build has **93.33% line coverage** and a **93 performance score**. I
 
 ## Start with reports you already have
 
-You can use Lighthouse or Istanbul by itself. Each JSON report contributes one check. No server, account or runtime packages are required.
+You can use Lighthouse or Istanbul by itself. Reports normally contribute one check. PluralDeck contributes two. No server, account or runtime packages are required.
 
 1. Save [index.html](./index.html) with GitHub’s **Download raw file** button and open it locally.
 2. Select **Open reports** and choose all the JSON files from one run together. The first import clears the entire sample. Each subsequent batch replaces the reports, keeping your chosen limits.
@@ -28,8 +28,30 @@ A positive margin means room to spare. A negative one is the distance to the lim
 - [OmitMap](https://github.com/DamienHarry/omitmap) counts newly reachable npm locations. Set `maxNpmArrivals` to cover dependencies that change places with existing ones.
 - [LagProof](https://github.com/DamienHarry/lagproof) checks whether saved revisions or values can share one refresh delay. Set `maxUnreproducibleRows` to limit the number left out even at the best delay.
 - [RowTrail three-way merge](https://github.com/DamienHarry/rowtrail/blob/main/docs/merge.md) checks how many edits must be put on hold under one set of constraints. Use a numerical proof with `maxHeldEdits`. This can run alongside a two-table comparison.
+- [PluralDeck](https://github.com/DamienHarry/pluraldeck) supplies a count of missed ICU options and a count of reachable options. Pair `maxMissedBranches` with `minReachableBranches`.
 
-Use a single JSON report per kind, 12 MiB each, up to ten kinds including patch coverage. For the six comparisons above the merge, use their aggregate exports. Raw HARs, screenshots, CSVs, execution traces and Playwright reporter files belong in the respective source tools. For Istanbul, select the `json-summary` reporter. For Lighthouse, select JSON output.
+Use a single JSON report per kind, 12 MiB each, up to eleven kinds including patch coverage. For the six comparisons above the merge, use their aggregate exports. Raw HARs, screenshots, CSVs, execution traces and Playwright reporter files belong in the respective source tools. For Istanbul, select the `json-summary` reporter. For Lighthouse, select JSON output.
+
+## How can 100% coverage fail?
+
+[![The six cases now reach 32 of 32 branches. The minimum reachable count is 33.](./docs/icu.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/#icu)
+
+[Compare three runs](https://damienharry.github.io/DamienHarry/demos/buildslip/#icu) under [the same limits](./examples/icu-limits.json). The rules require zero missed options and at least 33 reachable options.
+
+| Counts | Hits | Result |
+| --- | ---: | --- |
+| [Original](./examples/pluraldeck-original.json) | 32/33 | One miss |
+| [Less scope](./examples/pluraldeck-narrow.json) | 32/32 | One option lost |
+| [Fix one case](./examples/pluraldeck-fixed.json) | 33/33 | Both pass |
+
+Open [the narrower project](https://damienharry.github.io/DamienHarry/demos/pluraldeck/#scope-en). Twelve inputs were excluded. They are the only way to reach one Polish plural at a library locker. Restore them, then change case 02 from 12 books to 22 to close the gap. The suite still has six cases.
+
+```sh
+node buildslip.cjs examples/pluraldeck-narrow.json --limits examples/icu-limits.json --check
+node buildslip.cjs examples/pluraldeck-fixed.json --limits examples/icu-limits.json --check
+```
+
+The first exits 1, the second exits 0. In PluralDeck use **Export → Counts** or redirect the default CLI output to JSON. The check uses saved cases or a CLI replay. Suggested edits count only after you apply them. Keep the original messages and fixtures local. Set both limits from a trusted baseline. A stable count can hide different branches, so review changes in the source catalogs and input domains too.
 
 ## How many edits really need to wait?
 
@@ -79,7 +101,7 @@ node buildslip.cjs examples/npm.json --limits examples/npm-limits.json --check
 
 For your own project use **Save counts only → JSON** in OmitMap with a baseline. The CLI equivalent is `node omitmap.cjs current.json --before previous.json --format json`. Keep `--details` off. The default root scope uses all platforms and follows optional and required peer requests, excluding development dependencies. A different scope or missing baseline needs review. A move to another path counts as an arrival. A version change at the same reachable location contributes no new path.
 
-Only actual arrivals count. A hypothetical cut or a limit embedded in an OmitMap report cannot override a BuildSlip limit. [This ten-check policy](./examples/all-limits.json) and the [test workflow](./.github/workflows/test.yml) show how to combine it with the six landing-page checks, the replay, merge verification and patch coverage.
+Only actual arrivals count. A hypothetical cut or a limit embedded in an OmitMap report cannot override a BuildSlip limit. [This twelve-check policy](./examples/all-limits.json) and the [test workflow](./.github/workflows/test.yml) show how to combine it with the six landing-page checks, the replay, merge verification, patch coverage and the two localization checks.
 
 ## What did this patch leave untested?
 
@@ -140,7 +162,7 @@ Place both reports and a **trusted** limits file in the runner workspace first. 
     language: en
 ```
 
-Paths are relative to the workspace, one literal file per line. No globs or shell commands. The action uses Node 24 and writes the job summary and six outputs, `verdict`, `passed`, `over`, `review`, `missing` and `unset`. The last five are counts. The default `check: "false"` is informational. Set `language: zh-CN` for Chinese. The action never posts a comment, downloads artifacts or uses a GitHub token. See the [tested fixture step](./.github/workflows/test.yml) and [action definition](./action.yml).
+Paths are relative to the workspace, one literal file per line. No globs or shell commands. The action uses Node 24 and writes the job summary and six outputs, `verdict`, `passed`, `over`, `review`, `missing` and `unset`. The last five count checks. If the rules require both ICU measurements and PluralDeck is absent, `missing` increases by two. The default `check: "false"` is informational. Set `language: zh-CN` for Chinese. The action never posts a comment, downloads artifacts or uses a GitHub token. See the [tested fixture step](./.github/workflows/test.yml) and [action definition](./action.yml).
 
 For a patch-only job, provide the two files and a trusted limit such as [this policy](examples/change/limits.json). You may also add `reports` as above. Use `coverage_root` for an explicit directory prefix in the coverage report. The action reads only the given workspace files. Generate the patch and coverage on the tested revision before this step.
 
@@ -161,4 +183,4 @@ For a patch-only job, provide the two files and a trusted limit such as [this po
 - Performance and line coverage use two decimal places, rounded down. Line coverage is recomputed from `total.lines.covered` and `total.lines.total`. Keep existing test, accessibility and security checks in CI.
 - The browser uses neither storage nor telemetry. Opening the hosted page contacts GitHub Pages. For sensitive inputs, use the downloaded app offline. Exports contain fixed labels, numeric facts and status codes. Counts and timing patterns can still be confidential. Review the preview before sharing.
 
-The [examples](./examples/) are synthetic. The cross-project checks use public examples from six source tools. The performance and coverage inputs are fictional. [Development and integration checks](./CONTRIBUTING.md) · [MIT license](./LICENSE)
+The [examples](./examples/) are synthetic. The cross-project checks use public examples from seven source tools. The performance and coverage inputs are fictional. [Development and integration checks](./CONTRIBUTING.md) · [MIT license](./LICENSE)

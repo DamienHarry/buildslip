@@ -1,0 +1,13 @@
+{
+  "format": "buildslip-limits/1",
+  "maxLostTests": 0,
+  "maxSpanIncreaseMs": 250,
+  "maxChangedPixels": 600,
+  "maxChangedRows": 10,
+  "minPerformance": 90,
+  "minLineCoverage": 90,
+  "minPatchCoverage": 80,
+  "maxNpmArrivals": 0,
+  "maxUnreproducibleRows": 0,
+  "maxHeldEdits": 2
+}

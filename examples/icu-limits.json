@@ -1,0 +1,5 @@
+{
+  "format": "buildslip-limits/1",
+  "maxMissedBranches": 0,
+  "minReachableBranches": 33
+}

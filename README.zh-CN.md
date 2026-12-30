@@ -2,7 +2,7 @@
 
 **把多份构建报告整理成一张可以贴进 Pull Request 的检查表。** 既能设置阈值，也能发现本次漏交的检查。汇总中省略文件名、网址、源码和日志。
 
-[试用六份报告](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [验证三方合并](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge-zh) · [回放六笔报价](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag-zh) · [总数不变的 npm 更新](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm-zh) · [检查新增行](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [English](./README.md) · [单文件离线版](./index.html) · [GitHub Action](#github-action) · [示例 Markdown](./docs/sample.zh-CN.md)
+[试用六份报告](https://damienharry.github.io/DamienHarry/demos/buildslip/) · [满分为何不达标](https://damienharry.github.io/DamienHarry/demos/buildslip/#icu-zh) · [验证三方合并](https://damienharry.github.io/DamienHarry/demos/buildslip/#merge-zh) · [回放六笔报价](https://damienharry.github.io/DamienHarry/demos/buildslip/#lag-zh) · [总数不变的 npm 更新](https://damienharry.github.io/DamienHarry/demos/buildslip/#npm-zh) · [检查新增行](https://damienharry.github.io/DamienHarry/demos/buildslip/#patch) · [English](./README.md) · [单文件离线版](./index.html) · [GitHub Action](#github-action) · [示例 Markdown](./docs/sample.zh-CN.md)
 
 [![BuildSlip 汇总六项检查，四项达标，两项未达标。请求总跨度超过阈值 180 毫秒。](./docs/zh-CN.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/)
 
@@ -10,7 +10,7 @@
 
 ## 用自己的报告开始
 
-单独一份 Lighthouse 或 Istanbul 报告就能使用。每种 JSON 报告对应一个检查项。无需服务器、账号或额外运行依赖。
+单独一份 Lighthouse 或 Istanbul 报告就能使用。一份报告通常对应一个检查项，PluralDeck 对应两项。无需服务器、账号或额外运行依赖。
 
 1. 在 [index.html](./index.html) 页点 GitHub 的 **Download raw file** 下载，随后在本机打开。
 2. 按「打开报告」，一次选中同一轮检查的所有 JSON 文件。首次导入会清除示例和示例规则。后续导入会替换整组报告，保留你设置的阈值。
@@ -28,8 +28,30 @@
 - [OmitMap](https://github.com/DamienHarry/omitmap) 统计新进入范围的 npm 安装位置。用 `maxNpmArrivals` 限制进入数，即使总数没变也能识别替换。
 - [LagProof](https://github.com/DamienHarry/lagproof) 核对同一刷新延迟能否复现原来的版本或数值。用 `maxUnreproducibleRows` 限制最佳统一延迟下仍无法复现的笔数。
 - [RowTrail 三方合并](https://github.com/DamienHarry/rowtrail/blob/main/docs/merge.zh-CN.md)检查当前条件下至少要暂缓多少项改动。导入数值证明，设置 `maxHeldEdits`。这项可以与双表对比同时运行。
+- [PluralDeck](https://github.com/DamienHarry/pluraldeck) 统计 ICU 文案的漏测数和可达分支总数。搭配 `maxMissedBranches` 和 `minReachableBranches` 使用。
 
-含新增行覆盖率在内，最多同时检查十种报告。每种限一份 JSON，每份不超过 12 MiB。SuiteDelta 到 LagProof 六项使用对应工具的汇总导出。请在原工具处理原始 HAR、截图、表格和 Playwright 执行记录。Istanbul 使用 `json-summary` 报告器，Lighthouse 选择 JSON 输出。
+含新增行覆盖率在内，最多同时检查十一种报告。每种限一份 JSON，每份不超过 12 MiB。SuiteDelta 到 LagProof 六项使用对应工具的汇总导出。请在原工具处理原始 HAR、截图、表格和 Playwright 执行记录。Istanbul 使用 `json-summary` 报告器，Lighthouse 选择 JSON 输出。
+
+## 覆盖率 100% 为什么还会不达标？
+
+[![6 条用例覆盖了 32 个可达分支，但可达分支的下限是 33。](./docs/icu-zh.png)](https://damienharry.github.io/DamienHarry/demos/buildslip/#icu-zh)
+
+[切换三次检查](https://damienharry.github.io/DamienHarry/demos/buildslip/#icu-zh)。[同一份规则](./examples/icu-limits.json)要求漏测数为 0，可达分支数至少为 33。
+
+| 统计 | 覆盖 | 结果 |
+| --- | ---: | --- |
+| [原用例](./examples/pluraldeck-original.json) | 32/33 | 漏测 1 项 |
+| [缩小范围](./examples/pluraldeck-narrow.json) | 32/32 | 少了 1 个可达分支 |
+| [改一条用例](./examples/pluraldeck-fixed.json) | 33/33 | 两项都达标 |
+
+[打开缩小范围的项目](https://damienharry.github.io/DamienHarry/demos/pluraldeck/#scope-zh)。排除 12 种取书组合，恰好挡住了所有能触发自助柜提示里一个波兰语复数分支的输入。恢复这些组合，把用例 02 的 12 本改成 22 本，仍然用六条测试就能覆盖全部分支。
+
+```sh
+node buildslip.cjs examples/pluraldeck-narrow.json --limits examples/icu-limits.json --check
+node buildslip.cjs examples/pluraldeck-fixed.json --limits examples/icu-limits.json --check
+```
+
+第一条命令退出码为 1，第二条为 0。在 PluralDeck 点「导出 → 统计」，或将命令行默认输出保存为 JSON。统计只计算已保存的用例或命令行回放的结果，建议方案要实际应用后才会生效。请把原文和回放文件留在本地，按可信版本设定两个阈值。数量相同仍可能对应不同分支，请同时审查词典和输入范围的变化。
 
 ## 合并时真的要暂缓这么多项吗？
 
@@ -79,7 +101,7 @@ node buildslip.cjs examples/npm.json --limits examples/npm-limits.json --check
 
 使用自己的项目时，在 OmitMap 中同时打开新旧锁文件，在「仅保存统计」中导出 JSON。命令行可用 `node omitmap.cjs current.json --before previous.json --format json`，不要加 `--details`。请使用默认根项目范围，选择所有平台，排除开发依赖，包含可选依赖和必需同级依赖。更改范围或缺少旧版时，检查会提示复核。移动到新目录算一次进入，同一位置只变更版本不计入。
 
-模拟移除不会降低实际进入数。报告自带上限也不会覆盖 BuildSlip 单独载入的规则。可参考[十项规则](./examples/all-limits.json)和[测试工作流](./.github/workflows/test.yml)，一次检查首页的六项报告、报价回放、合并证明、新增行覆盖率和 npm 安装变化。
+模拟移除不会降低实际进入数。报告自带上限也不会覆盖 BuildSlip 单独载入的规则。可参考[十二项规则](./examples/all-limits.json)和[测试工作流](./.github/workflows/test.yml)，一次检查首页的六项报告、报价回放、合并证明、新增行覆盖率、npm 安装变化和两项多语言检查。
 
 ## 四个测试全部通过，哪两笔运费没有测到？
 
@@ -161,7 +183,7 @@ node buildslip.cjs examples/tests.json examples/timing.json examples/pixels.json
     language: zh-CN
 ```
 
-路径相对工作区，每行一个，不展开通配符，也不执行命令。Action 用运行器的 Node 24 生成任务摘要并输出 `verdict`、`passed`、`over`、`review`、`missing` 和 `unset`。后五项为计数。默认 `check: "false"` 仅汇总可读报告。无需传入令牌，不下载构件、不发布评论。可先检查[示例工作流](./.github/workflows/test.yml)和 [Action 定义](./action.yml)。
+路径相对工作区，每行一个，不展开通配符，也不执行命令。Action 用运行器的 Node 24 生成任务摘要并输出 `verdict`、`passed`、`over`、`review`、`missing` 和 `unset`。后五项按检查项计数。例如同时启用两项文案规则却漏交 PluralDeck 时，`missing` 会增加 2。默认 `check: "false"` 仅汇总可读报告。无需传入令牌，不下载构件、不发布评论。可先检查[示例工作流](./.github/workflows/test.yml)和 [Action 定义](./action.yml)。
 
 如果只检查新增行，先在运行器工作区准备好同一版本的 Git 差异与逐行报告，并使用经过核对的[阈值文件](examples/change/limits.json)。可同时传入上面的 `reports`。若使用绝对路径，`coverage_root` 可指定移除的前缀。
 
@@ -183,4 +205,4 @@ node buildslip.cjs examples/tests.json examples/timing.json examples/pixels.json
 - 性能和行覆盖率向下保留两位小数。行覆盖率根据 `total.lines.covered` 和 `total.lines.total` 重算。请继续保留项目自身的测试、无障碍和安全检查。
 - 工具不保存输入、不接入访问统计。在线版由 GitHub Pages 提供，处理敏感数据时可提前下载后断网使用。汇总使用固定标签、数值和状态。数量和时间分布本身仍可能敏感，请复核后再分享。
 
-[样例](./examples/)均为虚构数据。跨项目检查使用六款来源工具自带的样例。性能和覆盖率报告也使用虚构数据。[开发与联测](./CONTRIBUTING.md) · [MIT 许可](./LICENSE)
+[样例](./examples/)均为虚构数据。跨项目检查使用七款来源工具自带的样例。性能和覆盖率报告也使用虚构数据。[开发与联测](./CONTRIBUTING.md) · [MIT 许可](./LICENSE)

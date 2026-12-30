@@ -1,5 +1,5 @@
 name: BuildSlip
-description: Check ten types of CI evidence, including merge proofs, price replays, npm arrivals and patch coverage. Omit paths from the summary.
+description: Check eleven types of CI evidence, including ICU branches, merge proofs, price replays and patch coverage. Omit paths from the summary.
 author: DamienHarry
 branding:
   icon: clipboard
@@ -34,11 +34,11 @@ outputs:
   over:
     description: Number of conclusive measurements outside limits
   review:
-    description: Number of inconclusive reports
+    description: Number of inconclusive checks
   missing:
-    description: Number of required reports missing
+    description: Number of checks without a required report
   unset:
-    description: Number of conclusive reports without limits
+    description: Number of conclusive checks without limits
 runs:
   using: node24
   main: action.cjs

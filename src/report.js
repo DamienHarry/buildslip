@@ -9,6 +9,8 @@ const SlipReport=(function(core){
     performance:["Performance","性能评分"],
     coverage:["Line coverage","行覆盖率"],
     patch:["Patch coverage","新增行覆盖率"],
+    icu:["Missed ICU branches","漏测的文案分支"],
+    reach:["Reachable branches","可达文案分支"],
     merge:["Minimum held edits","最少暂缓改动"],
     incompatible:["Resolve conflicting choices in the source review.","请回到原始复核中解除冲突的指定。"],
     lag:["Best replay misses","最少未复现笔数"],
@@ -72,6 +74,18 @@ const SlipReport=(function(core){
         case "rows":return zh?fmt(f.changed)+" 行修改，"+fmt(f.added)+" 行新增，"+fmt(f.removed)+" 行删除":
           fmt(f.changed)+" edited, "+fmt(f.added)+" added, "+fmt(f.removed)+" removed";
         case "performance":return zh?"Lighthouse 性能类别，满分 100":"Lighthouse performance out of 100";
+        case "icu":{
+          const bound=(low,high)=>low===high?fmt(high):fmt(low)+"–"+fmt(high);
+          const keep=bound(f.keepMin,f.keep),compact=bound(f.compactMin,f.compact);
+          return zh?fmt(f.languages)+" 种语言，"+fmt(f.messages)+" 条文案。已有 "+fmt(f.saved)+" 条用例覆盖 "+
+            fmt(f.covered)+"/"+fmt(f.reachable)+" 个分支。全部保留需增加 "+keep+" 条，精简后共 "+compact+" 条":
+            fmt(f.languages)+" locales, "+fmt(f.messages)+" messages. "+fmt(f.saved)+" cases reach "+
+            fmt(f.covered)+"/"+fmt(f.reachable)+". Add "+keep+" to keep all, or use "+compact+" total in compact mode";
+        }
+        case "reach":return zh?"共 "+fmt(f.branches)+" 个选项。范围外有 "+fmt(f.domain)+" 个没有取值，"+
+          fmt(f.parent)+" 个与上层冲突，"+fmt(f.excluded)+" 个被规则排除":
+          fmt(f.branches)+" options. Outside scope due to input values "+fmt(f.domain)+
+          ", parent conditions "+fmt(f.parent)+", exclusions "+fmt(f.excluded);
         case "merge":{
           if(f.required!==undefined)return zh?
             fmt(f.required)+" 组选择只剩 "+fmt(f.available)+" 个目标":

@@ -9,5 +9,7 @@
   "minPatchCoverage": 80,
   "maxNpmArrivals": 0,
   "maxUnreproducibleRows": 0,
-  "maxHeldEdits": 2
+  "maxHeldEdits": 2,
+  "maxMissedBranches": 0,
+  "minReachableBranches": 33
 }

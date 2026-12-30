@@ -11,7 +11,9 @@ const BuildSlip=(function(input){
     patch:{key:"minPatchCoverage",source:"BuildSlip",min:true,max:100},
     npm:{key:"maxNpmArrivals",source:"OmitMap",max:25000},
     lag:{key:"maxUnreproducibleRows",source:"LagProof",max:100000},
-    merge:{key:"maxHeldEdits",source:"RowTrail",max:100000}
+    merge:{key:"maxHeldEdits",source:"RowTrail",max:100000},
+    icu:{key:"maxMissedBranches",source:"PluralDeck",max:384},
+    reach:{key:"minReachableBranches",source:"PluralDeck",max:384,min:true,integer:true}
   };
   const kinds=Object.freeze(Object.keys(metrics));
   for(const m of Object.values(metrics))Object.freeze(m);
@@ -22,12 +24,12 @@ const BuildSlip=(function(input){
   function validate(kind,n){
     const m=metrics[kind];
     need(typeof n==="number"&&n>=0&&n<=m.max&&
-      (m.min?Math.round(n*100)/100===n:Number.isSafeInteger(n)),"policy");
+      (m.min&&!m.integer?Math.round(n*100)/100===n:Number.isSafeInteger(n)),"policy");
     return n;
   }
   function fromText(kind,text){
     need(typeof text==="string"&&text.length<=20&&
-      (metrics[kind].min?/^\d+(?:\.\d{1,2})?$/:/^\d+$/).test(text),"policy");
+      (metrics[kind].min&&!metrics[kind].integer?/^\d+(?:\.\d{1,2})?$/:/^\d+$/).test(text),"policy");
     return validate(kind,Number(text));
   }
   function limits(raw){

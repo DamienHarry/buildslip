@@ -389,7 +389,7 @@ def main():
         expect(get("#tip-lag")).to_contain_text("原来保存的版本")
         expect(get("#check-lag")).to_have_attribute("data-state","review")
         expect(get("#draft")).to_be_disabled()
-        get("#limits").set_input_files(ROOT/"examples/all-limits.json")
+        get("#limits").set_input_files(ROOT/"examples/ten-limits.json")
         proofs={n:json.loads((ROOT/"examples"/(n+".proof.json")).read_bytes())
                 for n in ("booking","pinned","blocked","desk")}
         merge_policy=json.loads((ROOT/"examples/merge-limits.json").read_bytes())
@@ -472,10 +472,88 @@ def main():
         for content in (save("#getLimits"),json.dumps(summary()).encode()):
             assert not any(secret in content for secret in (b'"units"',b'"choice"',b'"prices"',b"Pine",b"14:00"))
         private()
+        counts={name:json.loads((ROOT/"examples"/("pluraldeck-"+name+".json")).read_bytes())
+                for name in ("original","narrow","fixed")}
+        rules=json.loads((ROOT/"examples/icu-limits.json").read_bytes())
+        eleven=ten+[sample(counts["original"],11)]
+        get("#limits").set_input_files(ROOT/"examples/all-limits.json")
+        get("#reports").set_input_files(eleven)
+        expect(get("#count")).to_have_text("12")
+        data=summary()
+        assert data["rows"][:8]==whole["rows"]
+        assert data["counts"]=={"passed":6,"over":5,"review":1,"unset":0,"missing":0}
+        get("#reports").set_input_files(eleven+[eleven[-1]])
+        expect(get("#error")).to_be_visible()
+        assert summary()==data
+        expect(get("#tryIcu")).to_be_hidden()
+        click("#clear")
+        click("#tryIcu")
+        expect(get("#check-icu .more")).to_be_focused()
+        expect(get("#tip-icu")).to_be_visible()
+        expect(get(".icuSummary strong")).to_have_text("32 / 32")
+        expect(get(".icuTrack .hit")).to_have_count(32)
+        expect(get(".icuTrack .out")).to_have_count(4)
+        assert json.loads(save("#getLimits"))==rules
+        expect(get("#input-reach")).to_have_attribute("inputmode","numeric")
+        assert "%" not in get("#input-reach").get_attribute("aria-label")
+        for name,states,score in [
+                ("original",["over","passed"],"32 / 33"),
+                ("fixed",["passed","passed"],"33 / 33"),
+                ("narrow",["passed","over"],"32 / 32")]:
+            click("#icu-"+name)
+            expect(get("#icu-"+name)).to_be_focused()
+            expect(get("#icu-"+name)).to_have_attribute("aria-pressed","true")
+            expect(get(".icuSummary strong")).to_have_text(score)
+            cli=["node","buildslip.cjs","examples/pluraldeck-"+name+".json","--format","json",
+                 "--limits","examples/icu-limits.json"]
+            result=summary()
+            assert result==json.loads(subprocess.check_output(cli,cwd=ROOT))
+            assert [r["state"] for r in result["rows"]]==states
+            for width in (320,375,540,768,950,1340):
+                fit(width)
+        get("#input-reach").fill("32.1")
+        expect(get("#warning-reach")).to_be_visible()
+        expect(get("#preview")).to_be_disabled()
+        click("#icu-fixed")
+        expect(get("#input-reach")).to_have_value("32.1")
+        click("#reset")
+        expect(get("#input-reach")).to_have_value("33")
+        assert summary()["verdict"]=="passed"
+        click("#lang")
+        expect(get('h1[data-t="headline"]')).to_have_text("Can 32 / 32 fail?")
+        if os.getenv("CAPTURE_DOCS")=="1":
+            for fragment,size,name in [("#icu",(1350,902),"icu"),("#icu-zh",(1320,910),"icu-zh")]:
+                page.set_viewport_size({"width":size[0],"height":size[1]})
+                page.goto(ORIGIN+fragment)
+                page.reload()
+                expect(get("#tip-icu")).to_be_visible()
+                page.screenshot(path=ROOT/"docs"/(name+".png"),full_page=True)
+        page.goto(ORIGIN+"#icu-zh")
+        page.reload()
+        expect(get("html")).to_have_attribute("lang","zh-CN")
+        expect(get('h1[data-t="headline"]')).to_have_text("32 / 32 也会失败？")
+        baseline=summary()
+        for data in ({"format":"pluraldeck/1","messages":MARKER},
+                     {"format":"pluraldeck-fixtures/1","cases":[MARKER]},
+                     {**counts["original"],"extra":MARKER}):
+            get("#reports").set_input_files(sample(data,12))
+            expect(get("#error")).to_be_visible()
+            assert summary()==baseline
+            private()
+        get("#reports").set_input_files(sample(counts["narrow"],11))
+        expect(get("#check-reach")).to_have_attribute("data-state","unset")
+        get("#limits").set_input_files(sample(rules,12))
+        expect(get("#check-reach")).to_have_attribute("data-state","over")
+        click("#check-icu .more")
+        expect(get(".icuGraph")).to_be_visible()
+        expect(get(".proofCases")).to_have_count(0)
+        expect(get(".proofHint")).to_have_count(0)
+        assert summary()==baseline
+        private()
         assert not problems,problems
         context.close()
         browser.close()
-    print(engine,"OK · ten checks, patch, merge proofs, thresholds, privacy, clipboard and three exports")
+    print(engine,"OK · twelve checks, patch, merge proofs, ICU coverage and scope, thresholds, privacy, clipboard and three exports")
 
 
 if __name__=="__main__":
